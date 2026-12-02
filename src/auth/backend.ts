@@ -4345,12 +4345,40 @@ export interface AdminComplimentaryAccessGrant {
   subscriptionType: string;
 }
 
+/** Response after submitting a free-access request (awaiting email approval). */
+export interface AdminFreeAccessRequest {
+  id: string;
+  email: string;
+  userId: string | null;
+  days: number;
+  note: string | null;
+  status: string;
+  decisionTokenExpiresAt: string | null;
+  createdAt: string;
+  approverEmail: string;
+}
+
+export interface AdminFreeAccessListItem {
+  id: string;
+  kind: "request" | "legacy_subscription";
+  email: string;
+  userId: string | null;
+  status: string;
+  days: number | null;
+  note: string | null;
+  subscriptionId: string | null;
+  currentPeriodEnd: string | null;
+  requestedByAdminEmail: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
 export async function adminGrantComplimentaryAccess(
   userId: string,
   params?: { days?: number },
 ): Promise<{
   ok: boolean;
-  data?: AdminComplimentaryAccessGrant;
+  data?: AdminFreeAccessRequest;
   error?: string;
 }> {
   try {
@@ -4371,11 +4399,121 @@ export async function adminGrantComplimentaryAccess(
         ok: false,
         error: extractBackendErrorMessage(
           raw,
-          "Failed to grant complimentary access",
+          "Failed to request complimentary access",
         ),
       };
     }
-    const record = raw as { data?: AdminComplimentaryAccessGrant };
+    const record = raw as { data?: AdminFreeAccessRequest };
+    if (!record.data) {
+      return { ok: false, error: "Invalid response from server" };
+    }
+    return { ok: true, data: record.data };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Network error",
+    };
+  }
+}
+
+export async function adminListFreeAccess(params?: {
+  status?: string;
+}): Promise<{
+  ok: boolean;
+  data?: AdminFreeAccessListItem[];
+  error?: string;
+}> {
+  try {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set("status", params.status);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    const response = await fetch(`${BACKEND_URL}/admin/free-access${suffix}`, {
+      method: "GET",
+      credentials: "include",
+    });
+    const raw: unknown = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: extractBackendErrorMessage(raw, "Failed to load free access"),
+      };
+    }
+    const record = raw as { data?: { items?: AdminFreeAccessListItem[] } };
+    return { ok: true, data: record.data?.items ?? [] };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Network error",
+    };
+  }
+}
+
+export async function adminRequestFreeAccess(params: {
+  email: string;
+  days?: number;
+  note?: string;
+}): Promise<{
+  ok: boolean;
+  data?: AdminFreeAccessRequest;
+  error?: string;
+}> {
+  try {
+    const response = await fetch(`${BACKEND_URL}/admin/free-access`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: params.email,
+        ...(params.days != null ? { days: params.days } : {}),
+        ...(params.note?.trim() ? { note: params.note.trim() } : {}),
+      }),
+    });
+    const raw: unknown = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: extractBackendErrorMessage(
+          raw,
+          "Failed to request free access",
+        ),
+      };
+    }
+    const record = raw as { data?: AdminFreeAccessRequest };
+    if (!record.data) {
+      return { ok: false, error: "Invalid response from server" };
+    }
+    return { ok: true, data: record.data };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Network error",
+    };
+  }
+}
+
+export async function adminRevokeFreeAccess(id: string): Promise<{
+  ok: boolean;
+  data?: { id: string; status: string; email: string };
+  error?: string;
+}> {
+  try {
+    const response = await fetch(
+      `${BACKEND_URL}/admin/free-access/${encodeURIComponent(id)}/revoke`,
+      {
+        method: "POST",
+        credentials: "include",
+      },
+    );
+    const raw: unknown = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: extractBackendErrorMessage(raw, "Failed to revoke free access"),
+      };
+    }
+    const record = raw as {
+      data?: { id: string; status: string; email: string };
+    };
     if (!record.data) {
       return { ok: false, error: "Invalid response from server" };
     }

@@ -541,7 +541,7 @@ export default function AdminUserProfile() {
       setComplimentarySaving(false);
       setComplimentaryConfirmOpen(false);
       setComplimentaryError(
-        res.error ?? "Failed to grant complimentary access",
+        res.error ?? "Failed to request complimentary access",
       );
       requestAnimationFrame(() => {
         grantButtonRef.current?.focus();
@@ -549,44 +549,11 @@ export default function AdminUserProfile() {
       return;
     }
     setComplimentaryConfirmOpen(false);
-    const endLabel = res.data.currentPeriodEnd
-      ? formatDateTime(res.data.currentPeriodEnd)
-      : null;
-    if (res.data.action === "already_active_paid") {
-      setComplimentaryMessage(
-        endLabel
-          ? `Already on paid access (${res.data.subscriptionType}) through ${endLabel}.`
-          : `Already on paid access (${res.data.subscriptionType}).`,
-      );
-    } else if (res.data.action === "created") {
-      setComplimentaryMessage(
-        endLabel
-          ? `Granted complimentary premium for ${COMPLIMENTARY_GRANT_DAYS} days (through ${endLabel}).`
-          : `Granted complimentary premium for ${COMPLIMENTARY_GRANT_DAYS} days.`,
-      );
-    } else if (res.data.action === "extended") {
-      setComplimentaryMessage(
-        endLabel
-          ? `Extended complimentary premium through ${endLabel}.`
-          : "Extended complimentary premium.",
-      );
-    } else {
-      setComplimentarySaving(false);
-      setComplimentaryConfirmOpen(false);
-      setComplimentaryError("Unexpected response from server");
-      requestAnimationFrame(() => {
-        grantButtonRef.current?.focus();
-      });
-      return;
-    }
-    if (forUserId === userId) {
-      await load({ preserveAuthEmailDraft: true, soft: true });
-    }
-    if (mutationId !== complimentaryMutationId.current) {
-      return;
-    }
+    setComplimentaryMessage(
+      `Free access request submitted for ${res.data.email}. An approval email was sent to ${res.data.approverEmail} (status: ${res.data.status}).`,
+    );
     setComplimentarySaving(false);
-    queue.requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
       grantButtonRef.current?.focus();
     });
   }
@@ -758,7 +725,7 @@ export default function AdminUserProfile() {
                   setComplimentaryConfirmOpen(true);
                 }}
               >
-                {complimentarySaving ? "Granting…" : "Grant complimentary"}
+                {complimentarySaving ? "Requesting…" : "Request free access"}
               </Button>
             ) : null}
           </div>
@@ -1057,11 +1024,11 @@ export default function AdminUserProfile() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Grant complimentary premium?</AlertDialogTitle>
+            <AlertDialogTitle>Request free access?</AlertDialogTitle>
             <AlertDialogDescription>
               {user
-                ? `This gives ${user.email} premium VPN access for ${COMPLIMENTARY_GRANT_DAYS} days without payment. If they already have paid or linked premium, nothing will change. If they already have complimentary access, this extends it through at least that window.`
-                : `This gives the user premium VPN access for ${COMPLIMENTARY_GRANT_DAYS} days without payment.`}
+                ? `This submits a free access request for ${user.email} (${COMPLIMENTARY_GRANT_DAYS} days). An approval email with Accept / Deny links is sent to the configured approver inbox. Access is not granted until approved.`
+                : `This submits a free access request (${COMPLIMENTARY_GRANT_DAYS} days). An approval email is sent to the configured approver inbox.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1073,7 +1040,7 @@ export default function AdminUserProfile() {
               disabled={complimentarySaving || !profileMatchesRoute}
               onClick={() => void confirmGrantComplimentary()}
             >
-              {complimentarySaving ? "Granting…" : "Confirm grant"}
+              {complimentarySaving ? "Requesting…" : "Submit request"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
