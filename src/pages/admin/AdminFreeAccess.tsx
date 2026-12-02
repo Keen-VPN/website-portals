@@ -111,30 +111,31 @@ export default function AdminFreeAccess() {
       setError(result.error ?? "Failed to submit free access request");
       return;
     }
+    const created = result.data;
     loadSequence.current += 1;
     setError(null);
     setSuccess(
-      `Request submitted for ${result.data.email}. An approval email was sent to ${result.data.approverEmail}.`,
+      `Request submitted for ${created.email}. An approval email was sent to ${created.approverEmail}.`,
     );
     setEmail("");
     setNote("");
     setDays(String(DEFAULT_DAYS));
     setItems((prev) => [
       {
-        id: result.data!.id,
+        id: created.id,
         kind: "request",
-        email: result.data!.email,
-        userId: result.data!.userId,
-        status: result.data!.status,
-        days: result.data!.days,
-        note: result.data!.note,
+        email: created.email,
+        userId: created.userId,
+        status: created.status,
+        days: created.days,
+        note: created.note,
         subscriptionId: null,
         currentPeriodEnd: null,
         requestedByAdminEmail: null,
-        createdAt: result.data!.createdAt,
+        createdAt: created.createdAt,
         reviewedAt: null,
       },
-      ...prev.filter((row) => row.id !== result.data!.id),
+      ...prev.filter((row) => row.id !== created.id),
     ]);
   }
 
