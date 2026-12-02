@@ -34,11 +34,30 @@ function statusLabel(status: string): string {
 }
 
 function canRevoke(item: AdminFreeAccessListItem): boolean {
+  // Legacy complimentary subscriptions are listed only while ACTIVE/TRIALING.
+  if (item.kind === "legacy_subscription") {
+    const status = item.status.trim().toLowerCase();
+    return (
+      status === "approved_granted" ||
+      status === "active" ||
+      status === "trialing"
+    );
+  }
   return (
     item.status === "PENDING" ||
     item.status === "APPROVED_PENDING_SIGNUP" ||
     item.status === "APPROVED_GRANTED"
   );
+}
+
+function invalidateInFlightListLoad(
+  loadSequence: { current: number },
+  setLoading: (value: boolean) => void,
+  setRefreshing: (value: boolean) => void,
+): void {
+  loadSequence.current += 1;
+  setLoading(false);
+  setRefreshing(false);
 }
 
 function formatWhen(value: string | null): string {
@@ -112,7 +131,8 @@ export default function AdminFreeAccess() {
       return;
     }
     const created = result.data;
-    loadSequence.current += 1;
+    invalidateInFlightListLoad(loadSequence, setLoading, setRefreshing);
+    hasLoaded.current = true;
     setError(null);
     setSuccess(
       `Request submitted for ${created.email}. An approval email was sent to ${created.approverEmail}.`,
@@ -150,14 +170,26 @@ export default function AdminFreeAccess() {
     setSuccess(null);
     const result = await adminRevokeFreeAccess(item.id);
     setRevokingId(null);
-    if (!result.ok) {
+    if (!result.ok || !result.data) {
       setError(result.error ?? "Failed to revoke free access");
       return;
     }
-    loadSequence.current += 1;
+    const revoked = result.data;
+    invalidateInFlightListLoad(loadSequence, setLoading, setRefreshing);
+    hasLoaded.current = true;
     setError(null);
     setSuccess(`Revoked free access for ${item.email}.`);
-    setItems((prev) => prev.filter((row) => row.id !== item.id));
+    setItems((prev) =>
+      prev.map((row) =>
+        row.id === item.id
+          ? {
+              ...row,
+              status: revoked.status,
+              currentPeriodEnd: new Date().toISOString(),
+            }
+          : row,
+      ),
+    );
   }
 
   return (
