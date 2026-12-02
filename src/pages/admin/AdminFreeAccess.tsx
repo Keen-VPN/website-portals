@@ -114,7 +114,7 @@ export default function AdminFreeAccess() {
     loadSequence.current += 1;
     setError(null);
     setSuccess(
-      `Request submitted for ${result.data.email}. An approval email was sent to i@vpnkeen.com.`,
+      `Request submitted for ${result.data.email}. An approval email was sent to ${result.data.approverEmail}.`,
     );
     setEmail("");
     setNote("");
@@ -165,8 +165,9 @@ export default function AdminFreeAccess() {
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">Free Access</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Request team complimentary access. Approvals go to i@vpnkeen.com
-            with Accept / Deny links. Unknown emails activate on first signup.
+            Request team complimentary access. Approvals go to the configured
+            approver inbox with Accept / Deny links. Unknown emails activate on
+            first signup.
           </p>
         </div>
         <Button

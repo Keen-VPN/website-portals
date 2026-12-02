@@ -550,7 +550,7 @@ export default function AdminUserProfile() {
     }
     setComplimentaryConfirmOpen(false);
     setComplimentaryMessage(
-      `Free access request submitted for ${res.data.email}. An approval email was sent to i@vpnkeen.com (status: ${res.data.status}).`,
+      `Free access request submitted for ${res.data.email}. An approval email was sent to ${res.data.approverEmail} (status: ${res.data.status}).`,
     );
     setComplimentarySaving(false);
     requestAnimationFrame(() => {
@@ -1027,8 +1027,8 @@ export default function AdminUserProfile() {
             <AlertDialogTitle>Request free access?</AlertDialogTitle>
             <AlertDialogDescription>
               {user
-                ? `This submits a free access request for ${user.email} (${COMPLIMENTARY_GRANT_DAYS} days). An approval email with Accept / Deny links is sent to i@vpnkeen.com. Access is not granted until approved.`
-                : `This submits a free access request (${COMPLIMENTARY_GRANT_DAYS} days). An approval email is sent to i@vpnkeen.com.`}
+                ? `This submits a free access request for ${user.email} (${COMPLIMENTARY_GRANT_DAYS} days). An approval email with Accept / Deny links is sent to the configured approver inbox. Access is not granted until approved.`
+                : `This submits a free access request (${COMPLIMENTARY_GRANT_DAYS} days). An approval email is sent to the configured approver inbox.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

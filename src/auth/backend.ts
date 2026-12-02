@@ -4355,6 +4355,7 @@ export interface AdminFreeAccessRequest {
   status: string;
   decisionTokenExpiresAt: string | null;
   createdAt: string;
+  approverEmail: string;
 }
 
 export interface AdminFreeAccessListItem {
