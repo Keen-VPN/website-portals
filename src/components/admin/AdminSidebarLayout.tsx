@@ -222,6 +222,15 @@ export default function AdminSidebarLayout() {
               <CreditCard className="h-4 w-4" />
               Subscriptions
             </NavLink>
+            {can("subscriptions.write") ? (
+              <NavLink
+                to="/admin/free-access"
+                className={({ isActive }) => linkClass(isActive)}
+              >
+                <Gift className="h-4 w-4" />
+                Free Access
+              </NavLink>
+            ) : null}
             {can("pricing.read") ? (
               <NavLink
                 to="/admin/pricing"
