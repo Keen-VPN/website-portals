@@ -180,15 +180,20 @@ export default function AdminFreeAccess() {
     setError(null);
     setSuccess(`Revoked free access for ${item.email}.`);
     setItems((prev) =>
-      prev.map((row) =>
-        row.id === item.id
-          ? {
-              ...row,
-              status: revoked.status,
-              currentPeriodEnd: new Date().toISOString(),
-            }
-          : row,
-      ),
+      prev.map((row) => {
+        if (row.id !== item.id) return row;
+        const hadActiveGrant =
+          row.kind === "legacy_subscription" ||
+          row.status === "APPROVED_GRANTED";
+        return {
+          ...row,
+          status: revoked.status,
+          // Only granted/legacy rows had access; pending never expires.
+          currentPeriodEnd: hadActiveGrant
+            ? new Date().toISOString()
+            : row.currentPeriodEnd,
+        };
+      }),
     );
   }
 
