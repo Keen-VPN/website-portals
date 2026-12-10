@@ -68,10 +68,16 @@ describe("membership plan tier helpers", () => {
       planId: "premium_yearly",
       subscriptionType: "apple_iap",
     });
+    const google = stripeSub({
+      plan: "Premium VPN - Monthly",
+      planId: "premium_monthly",
+      subscriptionType: "google_play",
+    });
 
     expect(canUpgradeToBusinessPlan(individual)).toBe(true);
     expect(canUpgradeToBusinessPlan(family)).toBe(true);
     expect(canUpgradeToBusinessPlan(apple)).toBe(true);
+    expect(canUpgradeToBusinessPlan(google)).toBe(false);
     expect(canUpgradeToBusinessPlan(business)).toBe(false);
   });
 
