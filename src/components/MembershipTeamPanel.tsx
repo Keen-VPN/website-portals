@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -72,6 +72,29 @@ interface MembershipTeamPanelProps {
   hideIfIneligible?: boolean;
 }
 
+/** UUID the purchase API accepts, even when randomUUID is missing. */
+function createSeatPurchaseRequestId(): string {
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+  } catch {
+    // Insecure contexts can throw. Fall through to a UUID we build ourselves.
+  }
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let index = 0; index < bytes.length; index += 1) {
+      bytes[index] = Math.floor(Math.random() * 256);
+    }
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 export function MembershipTeamPanel({
   variant = "compact",
   className,
@@ -113,6 +136,8 @@ export function MembershipTeamPanel({
   const [seatPurchaseRequestId, setSeatPurchaseRequestId] = useState<
     string | null
   >(null);
+  const purchasingSeatsRef = useRef(false);
+  purchasingSeatsRef.current = purchasingSeats;
   const cardBilled = subscription?.subscriptionType === "stripe";
   // The purchase API accepts at most 20 seats per request, and the plan cannot pass 25.
   const maxExtraSeats = Math.max(
@@ -126,6 +151,7 @@ export function MembershipTeamPanel({
   }, [maxExtraSeats]);
 
   useEffect(() => {
+    if (purchasingSeatsRef.current) return;
     setSeatPurchaseRequestId(null);
   }, [extraSeats]);
 
@@ -672,7 +698,7 @@ export function MembershipTeamPanel({
                   size="icon"
                   className={cn("h-8 w-8", outlineBtn)}
                   aria-label="Fewer extra seats"
-                  disabled={submitting || extraSeats <= 1}
+                  disabled={submitting || purchasingSeats || extraSeats <= 1}
                   onClick={() => setExtraSeats((count) => Math.max(1, count - 1))}
                 >
                   −
@@ -686,7 +712,7 @@ export function MembershipTeamPanel({
                   size="icon"
                   className={cn("h-8 w-8", outlineBtn)}
                   aria-label="More extra seats"
-                  disabled={submitting || extraSeats >= maxExtraSeats}
+                  disabled={submitting || purchasingSeats || extraSeats >= maxExtraSeats}
                   onClick={() =>
                     setExtraSeats((count) => Math.min(maxExtraSeats, count + 1))
                   }
@@ -727,10 +753,10 @@ export function MembershipTeamPanel({
                   void (async () => {
                     setPurchasingSeats(true);
                     setSeatQuoteError(null);
-                    const requestId =
-                      seatPurchaseRequestId ?? crypto.randomUUID();
-                    setSeatPurchaseRequestId(requestId);
                     try {
+                      const requestId =
+                        seatPurchaseRequestId ?? createSeatPurchaseRequestId();
+                      setSeatPurchaseRequestId(requestId);
                       const purchased = await purchaseAdditionalMembershipSeats(
                         token,
                         extraSeats,
