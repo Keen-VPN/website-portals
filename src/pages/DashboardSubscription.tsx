@@ -53,6 +53,7 @@ import { useTwoYearPlanChange } from '@/hooks/use-plan-change';
 import {
   canSwitchStripeToTwoYear,
   canUpgradeStripeToAnnual,
+  canUpgradeToBusinessPlan,
   hasManageableSubscription,
   hasScheduledAnnualBilling,
   hasScheduledTwoYearBilling,
@@ -914,9 +915,11 @@ function PlansTab() {
           const isCurrentPlan = isCurrentCatalogPlan(plan, subscription);
           // One-click term CTAs only apply when the card matches the owner's tier
           // (Individual cards for Individual, Family cards for Family).
+          // Business cards have their own upgrade path.
           const matchesSubscriberTier =
-            (isIndividualSubscriber && !isFamily) ||
-            (isFamilySubscriber && isFamily);
+            !isBusinessTier &&
+            ((isIndividualSubscriber && !isFamily) ||
+              (isFamilySubscriber && isFamily));
 
           if (isManageable && !isCurrentPlan && subscription) {
             if (twoYear && twoYearAlreadyScheduled) {
@@ -1075,12 +1078,7 @@ function PlansTab() {
                     void upgradeToFamilyPlan(plan.id);
                     return;
                   }
-                  if (
-                    isBusinessTier &&
-                    isManageable &&
-                    canOpenStripePortal &&
-                    resolveMembershipPlanTier(subscription) !== 'business'
-                  ) {
+                  if (isBusinessTier && canUpgradeToBusinessPlan(subscription)) {
                     void upgradeToBusinessPlan(plan.id, 1);
                     return;
                   }
@@ -1142,7 +1140,8 @@ function PlansTab() {
                   upgradingToAnnual ||
                   switchingToTwoYear ||
                   portalLoading ||
-                  familyUpgradeLoading) ? (
+                  familyUpgradeLoading ||
+                  businessUpgradeLoading) ? (
                   <Loader2 className="mx-auto h-4 w-4 animate-spin" />
                 ) : isCurrentPlan ? (
                   canOpenStripePortal ? 'Manage billing' : 'Current plan'

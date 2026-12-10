@@ -111,6 +111,16 @@ export function MembershipTeamPanel({
   const [seatQuoteLoading, setSeatQuoteLoading] = useState(false);
   const [purchasingSeats, setPurchasingSeats] = useState(false);
   const cardBilled = subscription?.subscriptionType === "stripe";
+  // The purchase API accepts at most 20 seats per request, and the plan cannot pass 25.
+  const maxExtraSeats = Math.max(
+    0,
+    Math.min(20, MAX_BUSINESS_SEATS - currentSeatLimit),
+  );
+
+  useEffect(() => {
+    if (maxExtraSeats < 1) return;
+    setExtraSeats((count) => Math.min(count, maxExtraSeats));
+  }, [maxExtraSeats]);
 
   const handleLeaveMembership = async () => {
     const left = await leaveMembership();
@@ -155,7 +165,7 @@ export function MembershipTeamPanel({
   }, [dashboard?.billingPeriod]);
 
   useEffect(() => {
-    if (!dashboard?.eligible || canInvite || !cardBilled) {
+    if (!dashboard?.eligible || canInvite || !cardBilled || maxExtraSeats < 1) {
       setSeatQuote(null);
       setSeatQuoteError(null);
       setSeatQuoteLoading(false);
@@ -179,7 +189,7 @@ export function MembershipTeamPanel({
     return () => {
       ignore = true;
     };
-  }, [canInvite, cardBilled, dashboard?.eligible, extraSeats]);
+  }, [canInvite, cardBilled, dashboard?.eligible, extraSeats, maxExtraSeats]);
 
   const isCompact = variant === "compact";
   const isDashboard = variant === "dashboard";
@@ -642,7 +652,11 @@ export function MembershipTeamPanel({
                 : "Buy more seats to raise the allocation. New invites open after payment."}
             </p>
           </div>
-          {cardBilled ? (
+          {cardBilled && maxExtraSeats < 1 ? (
+            <p className={cn("text-xs leading-relaxed", mutedText)}>
+              This plan is already at {MAX_BUSINESS_SEATS} seats.
+            </p>
+          ) : cardBilled ? (
             <>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -665,8 +679,10 @@ export function MembershipTeamPanel({
                   size="icon"
                   className={cn("h-8 w-8", outlineBtn)}
                   aria-label="More extra seats"
-                  disabled={submitting || extraSeats >= 20}
-                  onClick={() => setExtraSeats((count) => Math.min(20, count + 1))}
+                  disabled={submitting || extraSeats >= maxExtraSeats}
+                  onClick={() =>
+                    setExtraSeats((count) => Math.min(maxExtraSeats, count + 1))
+                  }
                 >
                   +
                 </Button>

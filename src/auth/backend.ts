@@ -8002,11 +8002,6 @@ export async function leaveMembershipSharing(
   }
 }
 
-/**
- * Buy/reduce seats on the caller's owned Business subscription (Slack/Devin-style seat
- * management). Stripe prorates the difference immediately; the returned `seatLimit` reflects
- * the new value right away, ahead of the webhook reconciliation.
- */
 export interface AdditionalSeatQuote {
   additionalSeats: number;
   currentSeatLimit: number;
@@ -8016,7 +8011,7 @@ export interface AdditionalSeatQuote {
   currency: string;
   perSeatAmount: number | null;
   billingPeriod: string | null;
-};
+}
 
 export async function previewAdditionalMembershipSeats(
   sessionToken: string,
@@ -8093,6 +8088,11 @@ export async function purchaseAdditionalMembershipSeats(
   }
 }
 
+/**
+ * Buy/reduce seats on the caller's owned Business subscription (Slack/Devin-style seat
+ * management). Stripe prorates the difference immediately; the returned `seatLimit` reflects
+ * the new value right away, ahead of the webhook reconciliation.
+ */
 export async function updateMembershipSeatCount(
   sessionToken: string,
   quantity: number,

@@ -309,10 +309,10 @@ function isEligibleBusinessPlanManager(
 }
 
 /**
- * New Business upgrades are paused — Family is the shared plan for new customers.
- * Existing Business subscribers keep their plan UI via resolveMembershipPlanTier.
+ * Business is offered beside Individual and Family.
+ * An existing subscription stays on its current plan until the owner chooses Business.
  */
-export const BUSINESS_PLAN_PURCHASABLE = false;
+export const BUSINESS_PLAN_PURCHASABLE = true;
 
 /**
  * Owner eligibility for Business (status / billing / tier), independent of the
