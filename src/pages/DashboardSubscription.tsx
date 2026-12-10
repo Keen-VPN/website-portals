@@ -25,6 +25,7 @@ import {
 import {
   ApiPlan,
   getApiPlanPaidMonths,
+  isBusinessCatalogPlan,
   isClassicFamilyPlanId,
   isTwoYearApiPlan,
   OFFER_TWO_YEAR_PLANS,
@@ -93,25 +94,28 @@ function isAnnualPlan(plan: ApiPlan) {
 
 function getPlanTier(plan: ApiPlan): PlanTier | 'other' {
   const id = plan.id.toLowerCase();
-  // Charge-on-accept Family is isPerSeat but remains purchasable.
+  // Charge-on-accept Family is per seat but stays on the Family tab.
   if (isClassicFamilyPlanId(id)) {
     return 'family';
   }
-  if (
-    id.includes('team') ||
-    id.includes('business') ||
-    id.includes('family_plus') ||
-    id.includes('familyplus')
-  ) {
+  if (isBusinessCatalogPlan(plan)) {
     return 'business';
-  }
-  if (plan.isPerSeat) {
-    return 'other';
   }
   if (id.includes('premium')) {
     return 'premium';
   }
   return 'other';
+}
+
+function businessCheckoutSeatCount(plan: ApiPlan): number {
+  const min = Number.isFinite(plan.minSeats)
+    ? Math.max(1, Math.floor(plan.minSeats as number))
+    : 1;
+  const max = 25;
+  const requested = Number.isFinite(plan.defaultSeats)
+    ? Math.floor(plan.defaultSeats as number)
+    : min;
+  return Math.min(max, Math.max(min, requested));
 }
 
 function isCurrentCatalogPlan(
@@ -733,6 +737,9 @@ function PlansTab() {
         plan.id,
         successUrl,
         cancelUrl,
+        getPlanTier(plan) === 'business'
+          ? businessCheckoutSeatCount(plan)
+          : undefined,
       );
 
       if (!result.success) {
