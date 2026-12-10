@@ -768,8 +768,10 @@ export function MembershipTeamPanel({
                         );
                         return;
                       }
-                      const refreshed = await load();
                       const refreshedSubscription = await refreshSubscription();
+                      const refreshed = refreshedSubscription
+                        ? await load()
+                        : null;
                       const confirmedSeatLimit = refreshed?.seats?.seatLimit;
                       const purchasedSeatLimit = purchased.data?.seatLimit;
                       const confirmed =

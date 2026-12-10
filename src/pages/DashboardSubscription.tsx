@@ -22,6 +22,7 @@ import {
   getSessionToken,
   CHECKOUT_ERROR_SESSION_EXPIRED,
 } from '@/auth/backend';
+import { resolvePlanDefaultSeats } from '@/constants/pricing';
 import {
   ApiPlan,
   getApiPlanPaidMonths,
@@ -108,14 +109,7 @@ function getPlanTier(plan: ApiPlan): PlanTier | 'other' {
 }
 
 function businessCheckoutSeatCount(plan: ApiPlan): number {
-  const min = Number.isFinite(plan.minSeats)
-    ? Math.max(1, Math.floor(plan.minSeats as number))
-    : 1;
-  const max = 25;
-  const requested = Number.isFinite(plan.defaultSeats)
-    ? Math.floor(plan.defaultSeats as number)
-    : min;
-  return Math.min(max, Math.max(min, requested));
+  return resolvePlanDefaultSeats(plan);
 }
 
 function isCurrentCatalogPlan(
