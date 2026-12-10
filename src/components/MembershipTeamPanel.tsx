@@ -768,10 +768,29 @@ export function MembershipTeamPanel({
                         );
                         return;
                       }
+                      const refreshedSubscription = await refreshSubscription();
+                      const refreshed = refreshedSubscription
+                        ? await load()
+                        : null;
+                      const confirmedSeatLimit = refreshed?.seats?.seatLimit;
+                      const purchasedSeatLimit = purchased.data?.seatLimit;
+                      const confirmed =
+                        refreshedSubscription != null &&
+                        typeof confirmedSeatLimit === "number" &&
+                        typeof purchasedSeatLimit === "number" &&
+                        confirmedSeatLimit >= purchasedSeatLimit;
+                      if (!confirmed) {
+                        setSeatQuoteError(
+                          "The seats were purchased. This page has not caught up yet, so trying again reuses the same purchase and does not charge the card a second time.",
+                        );
+                        return;
+                      }
                       setSeatPurchaseRequestId(null);
                       setExtraSeats(1);
-                      await load();
-                      await refreshSubscription();
+                    } catch {
+                      setSeatQuoteError(
+                        "The purchase could not be confirmed. Trying again uses the same request so a completed payment is not charged twice.",
+                      );
                     } finally {
                       setPurchasingSeats(false);
                     }

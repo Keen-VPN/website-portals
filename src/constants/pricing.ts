@@ -2,12 +2,23 @@ export const MIN_BUSINESS_SEATS = 2;
 export const DEFAULT_BUSINESS_SEATS = 5;
 export const MAX_BUSINESS_SEATS = 25;
 
+function finiteSeatCount(value: number | undefined, fallback: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.floor(value);
+}
+
 export function resolvePlanMinSeats(
   plan?: {
     minSeats?: number;
   } | null,
 ): number {
-  return plan?.minSeats ?? MIN_BUSINESS_SEATS;
+  return Math.min(
+    MAX_BUSINESS_SEATS,
+    Math.max(
+      MIN_BUSINESS_SEATS,
+      finiteSeatCount(plan?.minSeats, MIN_BUSINESS_SEATS),
+    ),
+  );
 }
 
 export function resolvePlanDefaultSeats(
@@ -17,10 +28,8 @@ export function resolvePlanDefaultSeats(
   } | null,
 ): number {
   const minSeats = resolvePlanMinSeats(plan);
-  return Math.max(
-    minSeats,
-    Math.min(MAX_BUSINESS_SEATS, plan?.defaultSeats ?? DEFAULT_BUSINESS_SEATS),
-  );
+  const requested = finiteSeatCount(plan?.defaultSeats, DEFAULT_BUSINESS_SEATS);
+  return Math.min(MAX_BUSINESS_SEATS, Math.max(minSeats, requested));
 }
 
 export const faqs = [
