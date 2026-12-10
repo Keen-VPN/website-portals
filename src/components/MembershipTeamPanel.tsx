@@ -110,6 +110,9 @@ export function MembershipTeamPanel({
   const [seatQuoteError, setSeatQuoteError] = useState<string | null>(null);
   const [seatQuoteLoading, setSeatQuoteLoading] = useState(false);
   const [purchasingSeats, setPurchasingSeats] = useState(false);
+  const [seatPurchaseRequestId, setSeatPurchaseRequestId] = useState<
+    string | null
+  >(null);
   const cardBilled = subscription?.subscriptionType === "stripe";
   // The purchase API accepts at most 20 seats per request, and the plan cannot pass 25.
   const maxExtraSeats = Math.max(
@@ -121,6 +124,10 @@ export function MembershipTeamPanel({
     if (maxExtraSeats < 1) return;
     setExtraSeats((count) => Math.min(count, maxExtraSeats));
   }, [maxExtraSeats]);
+
+  useEffect(() => {
+    setSeatPurchaseRequestId(null);
+  }, [extraSeats]);
 
   const handleLeaveMembership = async () => {
     const left = await leaveMembership();
@@ -720,10 +727,14 @@ export function MembershipTeamPanel({
                   void (async () => {
                     setPurchasingSeats(true);
                     setSeatQuoteError(null);
+                    const requestId =
+                      seatPurchaseRequestId ?? crypto.randomUUID();
+                    setSeatPurchaseRequestId(requestId);
                     try {
                       const purchased = await purchaseAdditionalMembershipSeats(
                         token,
                         extraSeats,
+                        requestId,
                       );
                       if (!purchased.ok) {
                         setSeatQuoteError(
@@ -731,6 +742,7 @@ export function MembershipTeamPanel({
                         );
                         return;
                       }
+                      setSeatPurchaseRequestId(null);
                       setExtraSeats(1);
                       await load();
                       await refreshSubscription();

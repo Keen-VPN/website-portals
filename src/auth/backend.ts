@@ -8050,6 +8050,7 @@ export async function previewAdditionalMembershipSeats(
 export async function purchaseAdditionalMembershipSeats(
   sessionToken: string,
   additionalSeats: number,
+  clientRequestId: string,
 ): Promise<{
   ok: boolean;
   data?: { seatLimit: number; planId: string; amountDue: number };
@@ -8065,7 +8066,7 @@ export async function purchaseAdditionalMembershipSeats(
           Authorization: `Bearer ${sessionToken}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ additionalSeats }),
+        body: JSON.stringify({ additionalSeats, clientRequestId }),
       },
     );
     const raw: unknown = await response.json().catch(() => ({}));
