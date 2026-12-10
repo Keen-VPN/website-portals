@@ -287,7 +287,7 @@ export function transformApiPlans(
         : isFamily
           ? "Invite family — you pay their Individual price when they accept"
           : isBusiness
-            ? "Shared seats for your team"
+            ? "For teams and organizations. Add seats when you grow past five people."
             : "Premium VPN service",
       monthlyPrice,
       annualPrice,

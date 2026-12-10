@@ -8002,6 +8002,93 @@ export async function leaveMembershipSharing(
   }
 }
 
+export interface AdditionalSeatQuote {
+  additionalSeats: number;
+  currentSeatLimit: number;
+  targetSeatLimit: number;
+  switchesToBusiness: boolean;
+  amountDue: number;
+  currency: string;
+  perSeatAmount: number | null;
+  billingPeriod: string | null;
+}
+
+export async function previewAdditionalMembershipSeats(
+  sessionToken: string,
+  additionalSeats: number,
+): Promise<{ ok: boolean; data?: AdditionalSeatQuote; error?: string }> {
+  try {
+    const response = await fetch(
+      `${BACKEND_URL}/membership-sharing/seats/preview`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          Authorization: `Bearer ${sessionToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ additionalSeats }),
+      },
+    );
+    const raw: unknown = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: extractBackendErrorMessage(raw, "Failed to price extra seats"),
+      };
+    }
+    return { ok: true, data: raw as AdditionalSeatQuote };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error ? error.message : "Failed to price extra seats",
+    };
+  }
+}
+
+export async function purchaseAdditionalMembershipSeats(
+  sessionToken: string,
+  additionalSeats: number,
+  clientRequestId: string,
+): Promise<{
+  ok: boolean;
+  data?: { seatLimit: number; planId: string; amountDue: number };
+  error?: string;
+}> {
+  try {
+    const response = await fetch(
+      `${BACKEND_URL}/membership-sharing/seats/purchase`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          Authorization: `Bearer ${sessionToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ additionalSeats, clientRequestId }),
+      },
+    );
+    const raw: unknown = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: extractBackendErrorMessage(raw, "Failed to purchase seats"),
+      };
+    }
+    return {
+      ok: true,
+      data: raw as { seatLimit: number; planId: string; amountDue: number },
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error ? error.message : "Failed to purchase seats",
+    };
+  }
+}
+
 /**
  * Buy/reduce seats on the caller's owned Business subscription (Slack/Devin-style seat
  * management). Stripe prorates the difference immediately; the returned `seatLimit` reflects

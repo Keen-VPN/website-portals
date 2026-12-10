@@ -85,11 +85,11 @@ export function useMembershipSharing(sessionToken: string | null) {
   const activeSessionTokenRef = useRef(sessionToken);
   activeSessionTokenRef.current = sessionToken;
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<MembershipSharingDashboard | null> => {
     if (!sessionToken) {
       setDashboard(null);
       setLoading(false);
-      return;
+      return null;
     }
 
     const requestId = loadRequestRef.current + 1;
@@ -101,7 +101,7 @@ export function useMembershipSharing(sessionToken: string | null) {
     setSharingDisabled(false);
     try {
       const res = await fetchMembershipSharingDashboard(sessionToken);
-      if (!isCurrentRequest()) return;
+      if (!isCurrentRequest()) return null;
       if (!res.ok) {
         if (res.error?.includes("not enabled")) {
           setDashboard(null);
@@ -109,14 +109,15 @@ export function useMembershipSharing(sessionToken: string | null) {
           setError(
             "Team invites are temporarily unavailable. Contact support@vpnkeen.com if you were charged for seats.",
           );
-          return;
+          return null;
         }
         setError(res.error ?? "Could not load team sharing.");
-        return;
+        return null;
       }
       const data = res.data as MembershipSharingDashboard;
       setDashboard(data);
       setDraftSeatCount(data.seats?.seatLimit ?? null);
+      return data;
     } finally {
       if (isCurrentRequest()) {
         setLoading(false);

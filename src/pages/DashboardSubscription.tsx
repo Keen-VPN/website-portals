@@ -22,9 +22,11 @@ import {
   getSessionToken,
   CHECKOUT_ERROR_SESSION_EXPIRED,
 } from '@/auth/backend';
+import { resolvePlanDefaultSeats } from '@/constants/pricing';
 import {
   ApiPlan,
   getApiPlanPaidMonths,
+  isBusinessCatalogPlan,
   isClassicFamilyPlanId,
   isTwoYearApiPlan,
   OFFER_TWO_YEAR_PLANS,
@@ -53,6 +55,7 @@ import { useTwoYearPlanChange } from '@/hooks/use-plan-change';
 import {
   canSwitchStripeToTwoYear,
   canUpgradeStripeToAnnual,
+  canUpgradeToBusinessPlan,
   hasManageableSubscription,
   hasScheduledAnnualBilling,
   hasScheduledTwoYearBilling,
@@ -63,7 +66,7 @@ import {
 import type { SubscriptionData } from '@/auth/types';
 
 type TabId = 'subscription' | 'plans' | 'billing';
-type PlanTier = 'premium' | 'family';
+type PlanTier = 'premium' | 'family' | 'business';
 
 const TABS: { id: TabId; label: string }[] = [
   { id: 'subscription', label: 'Subscription' },
@@ -92,24 +95,21 @@ function isAnnualPlan(plan: ApiPlan) {
 
 function getPlanTier(plan: ApiPlan): PlanTier | 'other' {
   const id = plan.id.toLowerCase();
-  // Charge-on-accept Family is isPerSeat but remains purchasable.
+  // Charge-on-accept Family is per seat but stays on the Family tab.
   if (isClassicFamilyPlanId(id)) {
     return 'family';
   }
-  // Business / Family Plus stay off the purchasable Plans tab.
-  if (
-    plan.isPerSeat ||
-    id.includes('team') ||
-    id.includes('business') ||
-    id.includes('family_plus') ||
-    id.includes('familyplus')
-  ) {
-    return 'other';
+  if (isBusinessCatalogPlan(plan)) {
+    return 'business';
   }
   if (id.includes('premium')) {
     return 'premium';
   }
   return 'other';
+}
+
+function businessCheckoutSeatCount(plan: ApiPlan): number {
+  return resolvePlanDefaultSeats(plan);
 }
 
 function isCurrentCatalogPlan(
@@ -125,7 +125,8 @@ function isCurrentCatalogPlan(
 
   const tierMatches =
     (subTier === 'individual' && planTier === 'premium') ||
-    (subTier === 'family' && planTier === 'family');
+    (subTier === 'family' && planTier === 'family') ||
+    (subTier === 'business' && planTier === 'business');
   if (!tierMatches) return false;
 
   const subPeriod = resolveSubscriptionBillingPeriod(subscription);
@@ -147,22 +148,34 @@ function planChangeCtaLabel(
   plan: ApiPlan,
   subscription: SubscriptionData,
 ): string {
-  const targetFamily = getPlanTier(plan) === 'family';
+  const targetTier = getPlanTier(plan);
+  const targetFamily = targetTier === 'family';
+  const targetBusiness = targetTier === 'business';
   const targetPeriod = isTwoYearApiPlan(plan)
     ? '2year'
     : isAnnualPlan(plan)
       ? 'year'
       : 'month';
-  const currentFamily = resolveMembershipPlanTier(subscription) === 'family';
+  const currentTier = resolveMembershipPlanTier(subscription);
+  const currentFamily = currentTier === 'family';
   const currentPeriod = resolveSubscriptionBillingPeriod(subscription);
 
   const isUpgrade =
+    (targetBusiness && currentTier !== 'business') ||
     (targetFamily && !currentFamily) ||
     (targetFamily === currentFamily &&
+      !targetBusiness &&
       BILLING_PERIOD_RANK[targetPeriod] > BILLING_PERIOD_RANK[currentPeriod]);
 
   const verb = isUpgrade ? 'Upgrade to' : 'Switch to';
 
+  if (targetBusiness && targetPeriod === 'year') {
+    return `${verb} Business annual`;
+  }
+  if (targetBusiness && targetPeriod === 'month') {
+    return `${verb} Business monthly`;
+  }
+  if (targetBusiness) return `${verb} Business`;
   if (targetFamily && targetPeriod === 'year') {
     return `${verb} Family annual`;
   }
@@ -553,7 +566,9 @@ function PlansTab() {
     openPlanChangePortal,
     portalLoading,
     upgradeToFamilyPlan,
+    upgradeToBusinessPlan,
     familyUpgradeLoading,
+    businessUpgradeLoading,
   } = useSubscriptionBillingActions();
   const { upgrading: upgradingToAnnual, upgradeToAnnual } = useAnnualUpgrade();
   const { changing: switchingToTwoYear, switchToTwoYear } =
@@ -586,6 +601,10 @@ function PlansTab() {
     () => plans.some((plan) => getPlanTier(plan) === 'family'),
     [plans],
   );
+  const hasBusinessCatalog = useMemo(
+    () => plans.some((plan) => getPlanTier(plan) === 'business'),
+    [plans],
+  );
   const planTierOptions = useMemo(
     () =>
       (
@@ -594,16 +613,22 @@ function PlansTab() {
           ...(hasFamilyCatalog
             ? ([{ id: 'family', label: 'Family' }] as const)
             : []),
+          ...(hasBusinessCatalog
+            ? ([{ id: 'business', label: 'Business' }] as const)
+            : []),
         ] as const
       ),
-    [hasFamilyCatalog],
+    [hasBusinessCatalog, hasFamilyCatalog],
   );
 
   useEffect(() => {
     if (!hasFamilyCatalog && tier === 'family') {
       setTier('premium');
     }
-  }, [hasFamilyCatalog, tier]);
+    if (!hasBusinessCatalog && tier === 'business') {
+      setTier('premium');
+    }
+  }, [hasBusinessCatalog, hasFamilyCatalog, tier]);
 
   useEffect(() => {
     if (
@@ -611,7 +636,8 @@ function PlansTab() {
       !switchingToTwoYear &&
       !portalLoading &&
       !checkoutLoadingId &&
-      !familyUpgradeLoading
+      !familyUpgradeLoading &&
+      !businessUpgradeLoading
     ) {
       setActiveLoadingPlanId(null);
     }
@@ -621,6 +647,7 @@ function PlansTab() {
     portalLoading,
     checkoutLoadingId,
     familyUpgradeLoading,
+    businessUpgradeLoading,
   ]);
 
   useEffect(() => {
@@ -704,6 +731,9 @@ function PlansTab() {
         plan.id,
         successUrl,
         cancelUrl,
+        getPlanTier(plan) === 'business'
+          ? businessCheckoutSeatCount(plan)
+          : undefined,
       );
 
       if (!result.success) {
@@ -765,8 +795,24 @@ function PlansTab() {
 
   return (
     <div>
+      <div className="mb-4 text-center">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#8d9ab1]">
+          {tier === 'business'
+            ? 'Teams and organizations'
+            : tier === 'family'
+              ? 'Households'
+              : 'One person'}
+        </p>
+        <p className="mx-auto mt-2 max-w-xl text-[15px] leading-6 text-[#627086]">
+          {tier === 'business'
+            ? 'Business is for teams that outgrow five people. Seats are billed per person, and you can buy more when the plan is full.'
+            : tier === 'family'
+              ? 'Family starts with you and grows to five people. You pay the Individual price for each person who accepts.'
+              : 'Individual is a personal plan for up to three devices.'}
+        </p>
+      </div>
       <div className="mb-8 flex justify-center sm:mb-12">
-        <div className="inline-flex w-full max-w-[380px] rounded-[21px] border border-[#0f2040] bg-white p-1.5 sm:min-w-[380px] sm:w-auto">
+        <div className="inline-flex w-full max-w-[520px] rounded-[21px] border border-[#0f2040] bg-white p-1.5 sm:w-auto">
           {(
             planTierOptions
           ).map((option) => (
@@ -801,6 +847,7 @@ function PlansTab() {
           const twoYear = isTwoYearApiPlan(plan);
           const annual = isAnnualPlan(plan);
           const isFamily = tier === 'family';
+          const isBusinessTier = tier === 'business';
           // One featured purchasable card: offered 2-year, else Family annual.
           // Retained current-only 2-year cards stay unfeatured so annual keeps Best value.
           const featured =
@@ -817,7 +864,15 @@ function PlansTab() {
                   ((standardTermPrice - plan.price) / standardTermPrice) * 100,
                 )
               : null;
-          const planFeatures = isFamily
+          const planFeatures = isBusinessTier
+            ? [
+                'For teams and organizations',
+                'Buy more seats when five people is not enough',
+                '5 connected devices per seat',
+                ...FEATURES.slice(2),
+                'Invite by email, separate logins',
+              ]
+            : isFamily
             ? [
                 'Share with up to 5 people total',
                 ...FEATURES.slice(1),
@@ -836,6 +891,16 @@ function PlansTab() {
             subtitle = 'Best value. Lock in the lowest monthly price.';
             cta = 'Get the 2-year plan';
             footer = 'Best savings with full KeenVPN protection.';
+          } else if (annual && isBusinessTier) {
+            title = 'Business annual';
+            subtitle = 'A lower rate for every seat, billed once a year.';
+            cta = 'Choose Business annual';
+            footer = 'Add seats later without changing plans.';
+          } else if (!annual && isBusinessTier) {
+            title = 'Business monthly';
+            subtitle = 'For teams that need room to add people.';
+            cta = 'Choose Business monthly';
+            footer = 'Pay per person. Buy more seats when the plan is full.';
           } else if (annual && isFamily) {
             title = 'Annual plan';
             subtitle = 'Best value. Lock in the lowest monthly price.';
@@ -851,9 +916,11 @@ function PlansTab() {
           const isCurrentPlan = isCurrentCatalogPlan(plan, subscription);
           // One-click term CTAs only apply when the card matches the owner's tier
           // (Individual cards for Individual, Family cards for Family).
+          // Business cards have their own upgrade path.
           const matchesSubscriberTier =
-            (isIndividualSubscriber && !isFamily) ||
-            (isFamilySubscriber && isFamily);
+            !isBusinessTier &&
+            ((isIndividualSubscriber && !isFamily) ||
+              (isFamilySubscriber && isFamily));
 
           if (isManageable && !isCurrentPlan && subscription) {
             if (twoYear && twoYearAlreadyScheduled) {
@@ -887,7 +954,8 @@ function PlansTab() {
             <div
               key={plan.id}
               className={[
-                'relative flex min-h-0 flex-col rounded-[15px] border border-[#dce4f0] bg-white p-5 shadow-[0px_12px_28px_rgba(15,32,64,0.07)] sm:p-6 md:min-h-[820px]',
+                'relative flex min-h-0 flex-col rounded-[15px] border bg-white p-5 shadow-[0px_12px_28px_rgba(15,32,64,0.07)] sm:p-6 md:min-h-[820px]',
+                isBusinessTier ? 'border-[#0f2040]' : 'border-[#dce4f0]',
                 featured ? 'md:-mt-1 md:mb-[-4px]' : '',
               ].join(' ')}
             >
@@ -1011,6 +1079,10 @@ function PlansTab() {
                     void upgradeToFamilyPlan(plan.id);
                     return;
                   }
+                  if (isBusinessTier && canUpgradeToBusinessPlan(subscription)) {
+                    void upgradeToBusinessPlan(plan.id, 1);
+                    return;
+                  }
                   if (twoYear && twoYearAlreadyScheduled) {
                     setActiveLoadingPlanId(null);
                     toast({
@@ -1069,7 +1141,8 @@ function PlansTab() {
                   upgradingToAnnual ||
                   switchingToTwoYear ||
                   portalLoading ||
-                  familyUpgradeLoading) ? (
+                  familyUpgradeLoading ||
+                  businessUpgradeLoading) ? (
                   <Loader2 className="mx-auto h-4 w-4 animate-spin" />
                 ) : isCurrentPlan ? (
                   canOpenStripePortal ? 'Manage billing' : 'Current plan'
