@@ -3452,7 +3452,7 @@ export async function submitServerLocationPreference(params: {
       {
         method: "POST",
         headers,
-        body: JSON.stringify(params),
+        body: JSON.stringify({ ...params, platform: "web" }),
       },
     );
     const raw: unknown = await response.json().catch(() => ({}));
