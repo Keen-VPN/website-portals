@@ -8007,7 +8007,7 @@ export async function leaveMembershipSharing(
  * management). Stripe prorates the difference immediately; the returned `seatLimit` reflects
  * the new value right away, ahead of the webhook reconciliation.
  */
-export type AdditionalSeatQuote = {
+export interface AdditionalSeatQuote {
   additionalSeats: number;
   currentSeatLimit: number;
   targetSeatLimit: number;
