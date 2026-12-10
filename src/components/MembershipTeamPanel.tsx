@@ -15,7 +15,13 @@ import {
 import { AlertTriangle, Loader2, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { fetchSubscriptionPlans } from "@/auth/backend";
+import {
+  fetchSubscriptionPlans,
+  getSessionToken,
+  previewAdditionalMembershipSeats,
+  purchaseAdditionalMembershipSeats,
+  type AdditionalSeatQuote,
+} from "@/auth/backend";
 import { useMembershipSharingContext } from "@/contexts/MembershipSharingContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { workspacePanelSurface } from "@/components/workspace/workspace-ui";
@@ -25,6 +31,19 @@ import {
   formatTrialSeatBillingCopy,
 } from "@/lib/business-seat-billing-copy";
 import { resolveMembershipPlanTier } from "@/lib/subscription-cta";
+
+function formatSeatMoney(amount: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: currency.toUpperCase(),
+      minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
+      maximumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `$${amount.toFixed(2)}`;
+  }
+}
 
 function formatDate(iso: string): string {
   const date = new Date(iso);
@@ -58,7 +77,7 @@ export function MembershipTeamPanel({
   className,
   hideIfIneligible = false,
 }: MembershipTeamPanelProps) {
-  const { refreshSubscription } = useAuth();
+  const { refreshSubscription, subscription } = useAuth();
   const [inviteEmail, setInviteEmail] = useState("");
   const {
     dashboard,
@@ -75,6 +94,7 @@ export function MembershipTeamPanel({
     leaveMembership,
     updateSeats,
     canInvite,
+    load,
     seatFloor,
     currentSeatLimit,
     effectiveDraftSeats,
@@ -85,6 +105,12 @@ export function MembershipTeamPanel({
     amount: number;
     period: "month" | "year";
   } | null>(null);
+  const [extraSeats, setExtraSeats] = useState(1);
+  const [seatQuote, setSeatQuote] = useState<AdditionalSeatQuote | null>(null);
+  const [seatQuoteError, setSeatQuoteError] = useState<string | null>(null);
+  const [seatQuoteLoading, setSeatQuoteLoading] = useState(false);
+  const [purchasingSeats, setPurchasingSeats] = useState(false);
+  const cardBilled = subscription?.subscriptionType === "stripe";
 
   const handleLeaveMembership = async () => {
     const left = await leaveMembership();
@@ -127,6 +153,33 @@ export function MembershipTeamPanel({
       ignore = true;
     };
   }, [dashboard?.billingPeriod]);
+
+  useEffect(() => {
+    if (!dashboard?.eligible || canInvite || !cardBilled) {
+      setSeatQuote(null);
+      setSeatQuoteError(null);
+      setSeatQuoteLoading(false);
+      return;
+    }
+    const token = getSessionToken();
+    if (!token) return;
+    let ignore = false;
+    setSeatQuoteLoading(true);
+    setSeatQuoteError(null);
+    void previewAdditionalMembershipSeats(token, extraSeats).then((res) => {
+      if (ignore) return;
+      setSeatQuoteLoading(false);
+      if (!res.ok || !res.data) {
+        setSeatQuote(null);
+        setSeatQuoteError(res.error ?? "Could not price these seats.");
+        return;
+      }
+      setSeatQuote(res.data);
+    });
+    return () => {
+      ignore = true;
+    };
+  }, [canInvite, cardBilled, dashboard?.eligible, extraSeats]);
 
   const isCompact = variant === "compact";
   const isDashboard = variant === "dashboard";
@@ -571,11 +624,115 @@ export function MembershipTeamPanel({
           </div>
         </div>
       ) : (
-        <p className={cn("text-sm", mutedText)}>
-          {chargeOnAccept
-            ? "Maximum team size reached."
-            : "All seats are in use. Remove a member, cancel a pending invite, or add more seats."}
-        </p>
+        <div
+          className={cn(
+            "space-y-3 p-4",
+            isDashboard
+              ? "rounded-[12px] border border-[#0f2040]/15 bg-[#f7f4ef]"
+              : "rounded-md border border-primary/30 bg-background",
+          )}
+        >
+          <div>
+            <p className={cn("text-sm font-semibold", isDashboard && "text-[#0f2040]")}>
+              This plan is full
+            </p>
+            <p className={cn("mt-1 text-xs leading-relaxed", mutedText)}>
+              {isFamilySharingPlan(dashboard.planId, dashboard.planName)
+                ? "Family includes five people. Buy more seats to move this subscription to Business and invite the next teammate."
+                : "Buy more seats to raise the allocation. New invites open after payment."}
+            </p>
+          </div>
+          {cardBilled ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className={cn("h-8 w-8", outlineBtn)}
+                  aria-label="Fewer extra seats"
+                  disabled={submitting || extraSeats <= 1}
+                  onClick={() => setExtraSeats((count) => Math.max(1, count - 1))}
+                >
+                  −
+                </Button>
+                <span className={cn("min-w-[4.5rem] text-center text-sm font-semibold", isDashboard && "text-[#0f2040]")}>
+                  {extraSeats} {extraSeats === 1 ? "seat" : "seats"}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className={cn("h-8 w-8", outlineBtn)}
+                  aria-label="More extra seats"
+                  disabled={submitting || extraSeats >= 20}
+                  onClick={() => setExtraSeats((count) => Math.min(20, count + 1))}
+                >
+                  +
+                </Button>
+              </div>
+              {seatQuoteLoading ? (
+                <p className={cn("flex items-center gap-2 text-xs", mutedText)}>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Checking the price…
+                </p>
+              ) : seatQuote ? (
+                <p className={cn("text-sm leading-relaxed", isDashboard && "text-[#0f2040]")}>
+                  Due now:{" "}
+                  <span className="font-semibold">
+                    {formatSeatMoney(seatQuote.amountDue, seatQuote.currency)}
+                  </span>
+                  {seatQuote.perSeatAmount
+                    ? `. Then ${formatSeatMoney(seatQuote.perSeatAmount, seatQuote.currency)} per person per ${seatQuote.billingPeriod === "year" ? "year" : "month"}.`
+                    : "."}{" "}
+                  Seats become {seatQuote.targetSeatLimit} after payment.
+                  {seatQuote.switchesToBusiness
+                    ? " This also moves the plan to Business."
+                    : ""}
+                </p>
+              ) : null}
+              {seatQuoteError ? (
+                <p className="text-sm text-destructive">{seatQuoteError}</p>
+              ) : null}
+              <Button
+                type="button"
+                className={cn("w-full sm:w-auto", primaryBtn)}
+                disabled={purchasingSeats || seatQuoteLoading || !seatQuote}
+                onClick={() => {
+                  const token = getSessionToken();
+                  if (!token) return;
+                  void (async () => {
+                    setPurchasingSeats(true);
+                    setSeatQuoteError(null);
+                    try {
+                      const purchased = await purchaseAdditionalMembershipSeats(
+                        token,
+                        extraSeats,
+                      );
+                      if (!purchased.ok) {
+                        setSeatQuoteError(
+                          purchased.error ?? "Could not purchase seats.",
+                        );
+                        return;
+                      }
+                      setExtraSeats(1);
+                      await load();
+                      await refreshSubscription();
+                    } finally {
+                      setPurchasingSeats(false);
+                    }
+                  })();
+                }}
+              >
+                {purchasingSeats ? "Purchasing…" : "Purchase seats"}
+              </Button>
+            </>
+          ) : (
+            <p className={cn("text-xs leading-relaxed", mutedText)}>
+              Extra seats are purchased on the card used for this subscription. App Store plans stay at their current size.
+            </p>
+          )}
+        </div>
       )}
 
       {dashboard.members.length > 0 ? (
