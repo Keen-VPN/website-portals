@@ -309,10 +309,10 @@ function isEligibleBusinessPlanManager(
 }
 
 /**
- * New Business upgrades are paused — Family is the shared plan for new customers.
- * Existing Business subscribers keep their plan UI via resolveMembershipPlanTier.
+ * Business is offered beside Individual and Family.
+ * An existing subscription stays on its current plan until the owner chooses Business.
  */
-export const BUSINESS_PLAN_PURCHASABLE = false;
+export const BUSINESS_PLAN_PURCHASABLE = true;
 
 /**
  * Owner eligibility for Business (status / billing / tier), independent of the
@@ -328,12 +328,16 @@ export function isEligibleToUpgradeToBusinessPlan(
 }
 
 /**
- * Owner with an active/trialing subscription not already on Business — eligible to
- * start Business (in-place Stripe upgrade or Stripe checkout migration).
+ * Owner with an active/trialing Stripe or App Store subscription who is not
+ * already on Business. Stripe upgrades in place. App Store billing moves to
+ * Stripe after the current paid time. Google Play is not migrated here.
  */
 export function canUpgradeToBusinessPlan(
   subscription: SubscriptionData | null | undefined,
 ): boolean {
   if (!BUSINESS_PLAN_PURCHASABLE) return false;
-  return isEligibleToUpgradeToBusinessPlan(subscription);
+  if (!isEligibleToUpgradeToBusinessPlan(subscription)) return false;
+  return (
+    isStripeSubscription(subscription) || isAppleIapSubscription(subscription)
+  );
 }

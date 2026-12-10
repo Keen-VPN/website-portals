@@ -50,7 +50,7 @@ describe("membership plan tier helpers", () => {
     ).toBe("business");
   });
 
-  it("is unavailable for all tiers while Business new sales are paused", () => {
+  it("allows Business upgrades for eligible owners", () => {
     const individual = stripeSub({
       plan: "Premium VPN - Monthly",
       planId: "premium_monthly",
@@ -68,10 +68,16 @@ describe("membership plan tier helpers", () => {
       planId: "premium_yearly",
       subscriptionType: "apple_iap",
     });
+    const google = stripeSub({
+      plan: "Premium VPN - Monthly",
+      planId: "premium_monthly",
+      subscriptionType: "google_play",
+    });
 
-    expect(canUpgradeToBusinessPlan(individual)).toBe(false);
-    expect(canUpgradeToBusinessPlan(family)).toBe(false);
-    expect(canUpgradeToBusinessPlan(apple)).toBe(false);
+    expect(canUpgradeToBusinessPlan(individual)).toBe(true);
+    expect(canUpgradeToBusinessPlan(family)).toBe(true);
+    expect(canUpgradeToBusinessPlan(apple)).toBe(true);
+    expect(canUpgradeToBusinessPlan(google)).toBe(false);
     expect(canUpgradeToBusinessPlan(business)).toBe(false);
   });
 
