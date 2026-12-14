@@ -13458,3 +13458,107 @@ export function adminStartNodeMeshRun(body?: { concurrency?: number }) {
     body: JSON.stringify(body ?? {}),
   }, "Failed to start mesh run");
 }
+
+export interface AdminAppVersionPolicyStored {
+  latestVersion: string | null;
+  latestBuild: string | null;
+  source: string | null;
+  unsupportedVersions: string | null;
+  updateUrl: string | null;
+  versionSupportExpiresAt: string | null;
+  updatedAt: string;
+}
+
+export interface AdminAppVersionPolicyEnv {
+  latestVersion: string | null;
+  minSupportedVersion: string | null;
+  unsupportedVersions: string | null;
+  updateUrl: string | null;
+  versionSupportExpiresAt: string | null;
+}
+
+export interface AdminAppVersionPolicyPlatform {
+  platform: string;
+  stored: AdminAppVersionPolicyStored | null;
+  env: AdminAppVersionPolicyEnv;
+}
+
+export interface AdminAppVersionPolicyReport {
+  platforms: AdminAppVersionPolicyPlatform[];
+}
+
+export async function adminFetchAppVersionPolicies(): Promise<{
+  ok: boolean;
+  data?: AdminAppVersionPolicyReport;
+  error?: string;
+}> {
+  try {
+    const response = await fetch(`${BACKEND_URL}/admin/app-version-policy`, {
+      credentials: "include",
+    });
+    const raw: unknown = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: extractBackendErrorMessage(
+          raw,
+          "Failed to load app version policies",
+        ),
+      };
+    }
+    const record = raw as { data?: AdminAppVersionPolicyReport };
+    return { ok: true, data: record.data };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "Network error",
+    };
+  }
+}
+
+export async function adminUpdateAppVersionPolicy(
+  platform: string,
+  body: {
+    unsupportedVersions?: string[] | null;
+    updateUrl?: string | null;
+    versionSupportExpiresAt?: string | null;
+  },
+): Promise<{
+  ok: boolean;
+  data?: AdminAppVersionPolicyStored & {
+    platform: string;
+    latestVersion: string | null;
+  };
+  error?: string;
+}> {
+  try {
+    const response = await fetch(
+      `${BACKEND_URL}/admin/app-version-policy/${encodeURIComponent(platform)}`,
+      {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+    );
+    const raw: unknown = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: extractBackendErrorMessage(
+          raw,
+          "Failed to save app version policy",
+        ),
+      };
+    }
+    const record = raw as {
+      data?: AdminAppVersionPolicyStored & { platform: string };
+    };
+    return { ok: true, data: record.data };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "Network error",
+    };
+  }
+}
