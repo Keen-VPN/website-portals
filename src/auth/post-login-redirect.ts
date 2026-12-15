@@ -47,6 +47,7 @@ export function clearPostLoginRedirect(
 export function capturePostLoginRedirectFromSearch(
   search: string,
   storage: Pick<Storage, "setItem" | "removeItem" | "getItem"> = sessionStorage,
+  options?: { captureAttribution?: boolean },
 ): void {
   const raw = new URLSearchParams(search).get(POST_LOGIN_REDIRECT_PARAM);
   if (!raw) {
@@ -60,7 +61,9 @@ export function capturePostLoginRedirectFromSearch(
   const safe = sanitizePostLoginRedirect(raw);
   if (safe) {
     storage.setItem(STORAGE_KEY, safe);
-    captureClassActionAttributionFromRedirect(safe, storage);
+    if (options?.captureAttribution !== false) {
+      captureClassActionAttributionFromRedirect(safe, storage);
+    }
     return;
   }
 
@@ -93,7 +96,9 @@ export function restorePostLoginStateAfterPageShow(
   if (!event.persisted) return;
   postLoginNavigationClaimed = false;
   if (location.pathname === "/signin") {
-    capturePostLoginRedirectFromSearch(location.search, storage);
+    capturePostLoginRedirectFromSearch(location.search, storage, {
+      captureAttribution: false,
+    });
   }
 }
 

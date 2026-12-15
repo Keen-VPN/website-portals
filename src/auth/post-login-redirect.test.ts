@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { peekClassActionAttribution } from "@/lib/class-action-attribution";
 import {
   buildSignInUrl,
   buildSignInUrlForCurrentLocation,
@@ -79,6 +80,32 @@ describe("claimPostLoginNavigation", () => {
     expect(consumePostLoginRedirect(storage)).toBe(
       "/email/preferences?intent=unsubscribe",
     );
+  });
+
+  it("leaves class-action attribution alone when the sign-in page is restored", () => {
+    const storage = createStorage();
+    const capturedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    storage.setItem(
+      "keenvpn_class_action_attribution",
+      JSON.stringify({
+        path: "/class-actions/disney",
+        slug: "disney",
+        capturedAt,
+      }),
+    );
+    const before = peekClassActionAttribution(storage);
+
+    restorePostLoginStateAfterPageShow(
+      { persisted: true },
+      {
+        pathname: "/signin",
+        search: "?redirect=%2Fclass-actions%2Fdisney",
+      },
+      storage,
+    );
+
+    expect(peekClassActionAttribution(storage)).toEqual(before);
+    expect(consumePostLoginRedirect(storage)).toBe("/class-actions/disney");
   });
 });
 
