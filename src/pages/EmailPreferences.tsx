@@ -19,8 +19,8 @@ import {
   fetchEmailCategoryPreferencesByToken,
   fetchMyEmailCategoryPreferences,
   getSessionToken,
+  recordEmailUnsubscribeAttempt,
   requestEmailPreferencesLink,
-  unsubscribeAllByToken,
   unsubscribeAllForCurrentUser,
   updateEmailCategoryPreferencesByToken,
   updateMyEmailCategoryPreferences,
@@ -28,6 +28,7 @@ import {
   type EmailCategoryPreferencesResponse,
 } from "@/auth";
 
+import { buildSignInUrl } from "@/auth/post-login-redirect";
 import {
   IMPORTANT_ONLY_PREFERENCES,
   parseEmailPreferencesIntent,
@@ -43,14 +44,23 @@ const EmailPreferences = () => {
   const { toast } = useToast();
   const token = searchParams.get("token")?.trim() ?? "";
   const sessionToken = getSessionToken();
-  const mode: Mode = token ? "token" : sessionToken ? "session" : "identify";
-  // Read once: the intent is dropped from the URL after it is handled, and a
-  // reload must show the saved card instead of repeating the action.
   const [initialIntent] = React.useState(() =>
     parseEmailPreferencesIntent(searchParams.get("intent")),
   );
-  const intentAction = resolveIntentAction(initialIntent, mode);
+  const mustSignInToUnsubscribe =
+    initialIntent === "unsubscribe" && !sessionToken;
+  const mode: Mode = mustSignInToUnsubscribe
+    ? "identify"
+    : token
+      ? "token"
+      : sessionToken
+        ? "session"
+        : "identify";
+  const intentAction = mustSignInToUnsubscribe
+    ? "none"
+    : resolveIntentAction(initialIntent, mode);
   const intentHandled = React.useRef(false);
+  const linkAttemptRecorded = React.useRef(false);
   const unsubscribeButtonRef = React.useRef<HTMLButtonElement>(null);
 
   const [loading, setLoading] = React.useState(mode !== "identify");
@@ -95,6 +105,17 @@ const EmailPreferences = () => {
     },
     [],
   );
+
+  React.useEffect(() => {
+    if (initialIntent !== "unsubscribe" || linkAttemptRecorded.current) return;
+    if (!token && !sessionToken) return;
+    linkAttemptRecorded.current = true;
+    void recordEmailUnsubscribeAttempt({
+      source: "link",
+      token: token || undefined,
+      sessionToken: sessionToken || undefined,
+    });
+  }, [initialIntent, sessionToken, token]);
 
   React.useEffect(() => {
     if (mode === "identify") return;
@@ -223,11 +244,25 @@ const EmailPreferences = () => {
   };
 
   const handleUnsubscribeAll = async () => {
+    if (!sessionToken) {
+      void recordEmailUnsubscribeAttempt({
+        source: "button",
+        token: token || undefined,
+      });
+      window.location.assign(
+        buildSignInUrl({
+          redirect: "/email/preferences?intent=unsubscribe",
+        }),
+      );
+      return;
+    }
     setSaving(true);
-    const response =
-      mode === "token"
-        ? await unsubscribeAllByToken(token)
-        : await unsubscribeAllForCurrentUser(sessionToken as string);
+    void recordEmailUnsubscribeAttempt({
+      source: "button",
+      sessionToken,
+      token: token || undefined,
+    });
+    const response = await unsubscribeAllForCurrentUser(sessionToken);
     setSaving(false);
     if (!applyResponse(response)) {
       toast({
@@ -345,7 +380,30 @@ const EmailPreferences = () => {
                 </p>
               ) : null}
 
-              {mode === "identify" ? (
+              {mustSignInToUnsubscribe ? (
+                <div className="space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    Sign in to the KeenVPN account that receives these emails
+                    before you can unsubscribe.
+                  </p>
+                  <Button
+                    className="w-full"
+                    onClick={() => {
+                      void recordEmailUnsubscribeAttempt({
+                        source: "button",
+                        token: token || undefined,
+                      });
+                      window.location.assign(
+                        buildSignInUrl({
+                          redirect: "/email/preferences?intent=unsubscribe",
+                        }),
+                      );
+                    }}
+                  >
+                    Sign in to unsubscribe
+                  </Button>
+                </div>
+              ) : mode === "identify" ? (
                 linkSent ? (
                   <p className="text-sm text-muted-foreground">{linkSent}</p>
                 ) : (

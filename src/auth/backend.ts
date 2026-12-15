@@ -1662,6 +1662,31 @@ export function unsubscribeAllForCurrentUser(sessionToken: string) {
   );
 }
 
+/** Opened the unsubscribe link or clicked Unsubscribe, before opt-out is saved. */
+export async function recordEmailUnsubscribeAttempt(input: {
+  source: "link" | "button";
+  token?: string;
+  sessionToken?: string;
+}): Promise<void> {
+  try {
+    await fetch(`${BACKEND_URL}/email-preferences/unsubscribe-attempt`, {
+      method: "POST",
+      headers: {
+        ...JSON_HEADERS,
+        ...(input.sessionToken
+          ? { Authorization: `Bearer ${input.sessionToken}` }
+          : {}),
+      },
+      body: JSON.stringify({
+        source: input.source,
+        ...(input.token ? { token: input.token } : {}),
+      }),
+    });
+  } catch {
+    // The preference page still has to load if this ping fails.
+  }
+}
+
 /** Untokenised visitor: mail them their own preference link. */
 export async function requestEmailPreferencesLink(
   email: string,
