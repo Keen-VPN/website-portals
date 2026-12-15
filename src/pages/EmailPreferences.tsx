@@ -248,11 +248,11 @@ const EmailPreferences = () => {
     dropIntentFromUrl();
   };
 
-  const signInToUnsubscribe = async () => {
+  const signInToUnsubscribe = () => {
     if (signInStarted.current) return;
     signInStarted.current = true;
     setSigningIn(true);
-    await recordEmailUnsubscribeAttempt({
+    void recordEmailUnsubscribeAttempt({
       source: "button",
       token: token || undefined,
     });
@@ -270,11 +270,11 @@ const EmailPreferences = () => {
 
   const handleUnsubscribeAll = async () => {
     if (!sessionToken) {
-      await signInToUnsubscribe();
+      signInToUnsubscribe();
       return;
     }
     setSaving(true);
-    await recordEmailUnsubscribeAttempt({
+    void recordEmailUnsubscribeAttempt({
       source: "button",
       sessionToken,
       token: token || undefined,
@@ -403,10 +403,6 @@ const EmailPreferences = () => {
 
               {mustSignInToUnsubscribe ? (
                 <div className="space-y-3">
-                  <p className="text-sm text-muted-foreground">
-                    Sign in to the KeenVPN account that receives these emails
-                    before you can unsubscribe.
-                  </p>
                   <Button
                     className="w-full"
                     disabled={signingIn}
