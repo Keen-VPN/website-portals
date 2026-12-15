@@ -17,7 +17,9 @@ import {
 } from "@/auth/membership-transfer-flow";
 import {
   capturePostLoginRedirectFromSearch,
+  claimPostLoginNavigation,
   clearPostLoginRedirect,
+  resetPostLoginNavigationClaim,
   clearRetentionWinbackTokenStorage,
   consumePostLoginRedirect,
   requestEmailOtp,
@@ -126,6 +128,7 @@ const SignIn = () => {
         if (isASWebSession) {
           // If user is already logged in and visited signin via macOS app, redirect to account
           // The account page will show the deeplink modal
+          if (!claimPostLoginNavigation()) return;
           console.warn(
             "🔐 ASWebSession detected - redirecting logged-in user to account page",
           );
@@ -136,6 +139,9 @@ const SignIn = () => {
         // Wait for the backend session before leaving /signin so invite accept
         // (and similar redirects) can call authenticated APIs immediately.
         if (!hasSessionToken) return;
+        // Another sign-in handler may already be leaving this page. Do not
+        // replace its return URL with the dashboard.
+        if (!claimPostLoginNavigation()) return;
 
         // Redirect was captured on mount. Do not call capture again here —
         // OAuth return URLs often omit ?redirect=, which would clear storage.
@@ -214,6 +220,7 @@ const SignIn = () => {
     event.preventDefault();
     if (!emailForOtp || otpCode.length !== 6) return;
 
+    resetPostLoginNavigationClaim();
     setOtpLoading(true);
     const result = await verifyEmailOtp(emailForOtp, otpCode);
     setOtpLoading(false);
@@ -240,6 +247,7 @@ const SignIn = () => {
     storeSessionToken(result.sessionToken);
     localStorage.setItem("auth_provider", "email");
     sessionStorage.setItem("auth_provider", "email");
+    if (!claimPostLoginNavigation()) return;
     window.location.href = postOtpLoginUrl();
   };
 

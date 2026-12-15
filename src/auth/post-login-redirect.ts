@@ -47,6 +47,7 @@ export function clearPostLoginRedirect(
 export function capturePostLoginRedirectFromSearch(
   search: string,
   storage: Pick<Storage, "setItem" | "removeItem" | "getItem"> = sessionStorage,
+  options?: { captureAttribution?: boolean },
 ): void {
   const raw = new URLSearchParams(search).get(POST_LOGIN_REDIRECT_PARAM);
   if (!raw) {
@@ -60,11 +61,55 @@ export function capturePostLoginRedirectFromSearch(
   const safe = sanitizePostLoginRedirect(raw);
   if (safe) {
     storage.setItem(STORAGE_KEY, safe);
-    captureClassActionAttributionFromRedirect(safe, storage);
+    if (options?.captureAttribution !== false) {
+      captureClassActionAttributionFromRedirect(safe, storage);
+    }
     return;
   }
 
   storage.removeItem(STORAGE_KEY);
+}
+
+let postLoginNavigationClaimed = false;
+
+/**
+ * Sign-in finishes in more than one place. The first completion keeps its
+ * return URL. A later one must not replace that URL with the dashboard.
+ * Back-forward cache restores this module, so a restored sign-in page must
+ * be allowed to redirect again.
+ */
+export function claimPostLoginNavigation(): boolean {
+  if (postLoginNavigationClaimed) return false;
+  postLoginNavigationClaimed = true;
+  return true;
+}
+
+/**
+ * A restored sign-in page does not run its mount effect again, and the first
+ * login already removed the saved return URL. Read it from the address again.
+ */
+export function restorePostLoginStateAfterPageShow(
+  event: { persisted: boolean },
+  location: { pathname: string; search: string } = window.location,
+  storage: Pick<Storage, "setItem" | "removeItem" | "getItem"> = sessionStorage,
+): void {
+  if (!event.persisted) return;
+  postLoginNavigationClaimed = false;
+  if (location.pathname === "/signin") {
+    capturePostLoginRedirectFromSearch(location.search, storage, {
+      captureAttribution: false,
+    });
+  }
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pageshow", (event) => {
+    restorePostLoginStateAfterPageShow(event);
+  });
+}
+
+export function resetPostLoginNavigationClaim(): void {
+  postLoginNavigationClaimed = false;
 }
 
 export function consumePostLoginRedirect(

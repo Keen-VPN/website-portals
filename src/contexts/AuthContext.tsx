@@ -34,7 +34,9 @@ import {
   consumePendingMembershipTransferReturnUrl,
 } from "@/auth/membership-transfer-flow";
 import {
+  claimPostLoginNavigation,
   clearPostLoginRedirect,
+  resetPostLoginNavigationClaim,
   consumePostLoginRedirect,
 } from "@/auth/post-login-redirect";
 import { getPromoTrialCodeFromStorage } from "@/auth/promo-trial-code";
@@ -567,15 +569,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               // Check if this is from ASWebAuthenticationSession (macOS desktop app)
               if (isASWebSession()) {
                 maybeAutoReturnToKeenVpnAppAfterAuth(backendResponse.sessionToken);
-                if (window.location.pathname !== '/account') {
+                if (
+                  window.location.pathname !== '/account' &&
+                  claimPostLoginNavigation()
+                ) {
                   console.log('🔐 ASWebAuthenticationSession (redirect) - redirecting to /account for app callback fallback');
                   window.location.href = '/account?asweb=1';
                 }
                 return;
               }
 
-              // Normal web flow - always land on account after login.
-              if (window.location.pathname !== '/account') {
+              // Web sign-in returns to the saved page, or the dashboard when there is none.
+              if (
+                window.location.pathname !== '/account' &&
+                claimPostLoginNavigation()
+              ) {
                 window.location.href = postLoginUrl();
               }
               return;
@@ -675,13 +683,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (isASWebSession() && window.location.pathname === '/signin') {
               console.log('🔐 ASWebSession detected - user already logged in on signin, returning to app');
               maybeAutoReturnToKeenVpnAppAfterAuth(sessionToken);
-              window.location.href = '/account?asweb=1';
+              if (claimPostLoginNavigation()) {
+                window.location.href = '/account?asweb=1';
+              }
               setLoading(false);
               return;
             }
 
             // Immediately redirect if on signin page
-            if (window.location.pathname === '/signin') {
+            if (
+              window.location.pathname === '/signin' &&
+              claimPostLoginNavigation()
+            ) {
               window.location.href = postLoginUrl();
             }
 
@@ -762,7 +775,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 // *registration* provider which may differ for linked accounts.
                 refreshLinkedProviders(backendResponse.sessionToken);
 
-                if (window.location.pathname === '/signin') {
+                if (
+                  window.location.pathname === '/signin' &&
+                  claimPostLoginNavigation()
+                ) {
                   if (isASWebSession()) {
                     maybeAutoReturnToKeenVpnAppAfterAuth(backendResponse.sessionToken);
                   }
@@ -911,6 +927,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: false };
     }
 
+    // A restored sign-in page keeps the previous claim. This attempt is new.
+    resetPostLoginNavigationClaim();
     setIsAuthenticating(true);
     // Cleared on OAuth failure so a later email login does not flush a stale method.
     // Kept on redirect/success so PostHogTracker can flush after identity is known.
@@ -1053,7 +1071,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setTrial(response.trial ?? null);
           rememberKeenUserId(response.user?.id);
           void fetchSubscriptionFromBackend(token);
-          if (window.location.pathname === '/signin') {
+          if (
+            window.location.pathname === '/signin' &&
+            claimPostLoginNavigation()
+          ) {
             if (isASWebSession()) {
               maybeAutoReturnToKeenVpnAppAfterAuth(token);
             }
@@ -1120,12 +1141,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } else {
           toast({
             title: "Welcome back!",
-            description: "Redirecting to your dashboard...",
+            description: "Redirecting...",
           });
         }
 
-        // After any successful login, always land on dashboard (or ASWeb account).
-        if (window.location.pathname !== '/account') {
+        // After any successful login, land on the stored return URL, or the dashboard.
+        if (
+          window.location.pathname !== '/account' &&
+          claimPostLoginNavigation()
+        ) {
           window.location.href = postLoginUrl();
         }
 

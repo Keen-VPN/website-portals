@@ -12,6 +12,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFriendsBadge } from "@/hooks/use-friends-badge";
 import { marketingSiteUrl } from "@/lib/site-urls";
+import { buildSignInUrlForCurrentLocation } from "@/auth/post-login-redirect";
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -133,7 +134,7 @@ const Header = () => {
             ) : (
               <button
                 type="button"
-                onClick={() => navigate("/signin")}
+                onClick={() => navigate(buildSignInUrlForCurrentLocation())}
                 className="inline-flex h-10 items-center rounded-[8px] border border-white/40 bg-transparent px-4 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
               >
                 Sign In
@@ -282,7 +283,7 @@ const Header = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      navigate("/signin");
+                      navigate(buildSignInUrlForCurrentLocation());
                       setIsMenuOpen(false);
                     }}
                     className="inline-flex h-10 w-full items-center justify-center rounded-[8px] border border-white/40 bg-transparent px-4 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
