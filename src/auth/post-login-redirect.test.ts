@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildSignInUrl,
   buildSignInUrlForCurrentLocation,
+  claimPostLoginNavigation,
   consumePostLoginRedirect,
   capturePostLoginRedirectFromSearch,
+  resetPostLoginNavigationClaim,
   sanitizePostLoginRedirect,
 } from "./post-login-redirect";
 
@@ -37,6 +39,16 @@ function createStorage() {
     },
   };
 }
+
+describe("claimPostLoginNavigation", () => {
+  it("lets the first sign-in completion keep the return URL", () => {
+    resetPostLoginNavigationClaim();
+    expect(claimPostLoginNavigation()).toBe(true);
+    expect(claimPostLoginNavigation()).toBe(false);
+    resetPostLoginNavigationClaim();
+    expect(claimPostLoginNavigation()).toBe(true);
+  });
+});
 
 describe("post-login redirect storage", () => {
   it("captures and consumes a redirect from sign-in query params", () => {
