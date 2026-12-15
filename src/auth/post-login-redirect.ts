@@ -81,11 +81,25 @@ export function claimPostLoginNavigation(): boolean {
   return true;
 }
 
+/**
+ * A restored sign-in page does not run its mount effect again, and the first
+ * login already removed the saved return URL. Read it from the address again.
+ */
+export function restorePostLoginStateAfterPageShow(
+  event: { persisted: boolean },
+  location: { pathname: string; search: string } = window.location,
+  storage: Pick<Storage, "setItem" | "removeItem" | "getItem"> = sessionStorage,
+): void {
+  if (!event.persisted) return;
+  postLoginNavigationClaimed = false;
+  if (location.pathname === "/signin") {
+    capturePostLoginRedirectFromSearch(location.search, storage);
+  }
+}
+
 if (typeof window !== "undefined") {
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted) {
-      postLoginNavigationClaimed = false;
-    }
+    restorePostLoginStateAfterPageShow(event);
   });
 }
 

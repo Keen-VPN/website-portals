@@ -6,6 +6,7 @@ import {
   consumePostLoginRedirect,
   capturePostLoginRedirectFromSearch,
   resetPostLoginNavigationClaim,
+  restorePostLoginStateAfterPageShow,
   sanitizePostLoginRedirect,
 } from "./post-login-redirect";
 
@@ -56,6 +57,28 @@ describe("claimPostLoginNavigation", () => {
     window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
 
     expect(claimPostLoginNavigation()).toBe(true);
+  });
+
+  it("reads the return URL from the sign-in address again after cache restore", () => {
+    const storage = createStorage();
+    const search = "?redirect=%2Femail%2Fpreferences%3Fintent%3Dunsubscribe";
+    capturePostLoginRedirectFromSearch(search, storage);
+    expect(consumePostLoginRedirect(storage)).toBe(
+      "/email/preferences?intent=unsubscribe",
+    );
+    resetPostLoginNavigationClaim();
+    expect(claimPostLoginNavigation()).toBe(true);
+
+    restorePostLoginStateAfterPageShow(
+      { persisted: true },
+      { pathname: "/signin", search },
+      storage,
+    );
+
+    expect(claimPostLoginNavigation()).toBe(true);
+    expect(consumePostLoginRedirect(storage)).toBe(
+      "/email/preferences?intent=unsubscribe",
+    );
   });
 });
 
