@@ -36,6 +36,7 @@ import {
 import {
   claimPostLoginNavigation,
   clearPostLoginRedirect,
+  resetPostLoginNavigationClaim,
   consumePostLoginRedirect,
 } from "@/auth/post-login-redirect";
 import { getPromoTrialCodeFromStorage } from "@/auth/promo-trial-code";
@@ -926,6 +927,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: false };
     }
 
+    // A restored sign-in page keeps the previous claim. This attempt is new.
+    resetPostLoginNavigationClaim();
     setIsAuthenticating(true);
     // Cleared on OAuth failure so a later email login does not flush a stale method.
     // Kept on redirect/success so PostHogTracker can flush after identity is known.

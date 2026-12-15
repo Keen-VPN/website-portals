@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { peekClassActionAttribution } from "@/lib/class-action-attribution";
 import {
   buildSignInUrl,
   buildSignInUrlForCurrentLocation,
@@ -6,6 +7,7 @@ import {
   consumePostLoginRedirect,
   capturePostLoginRedirectFromSearch,
   resetPostLoginNavigationClaim,
+  restorePostLoginStateAfterPageShow,
   sanitizePostLoginRedirect,
 } from "./post-login-redirect";
 
@@ -47,6 +49,63 @@ describe("claimPostLoginNavigation", () => {
     expect(claimPostLoginNavigation()).toBe(false);
     resetPostLoginNavigationClaim();
     expect(claimPostLoginNavigation()).toBe(true);
+  });
+
+  it("allows another redirect after the sign-in page is restored from cache", () => {
+    resetPostLoginNavigationClaim();
+    expect(claimPostLoginNavigation()).toBe(true);
+
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+
+    expect(claimPostLoginNavigation()).toBe(true);
+  });
+
+  it("reads the return URL from the sign-in address again after cache restore", () => {
+    const storage = createStorage();
+    const search = "?redirect=%2Femail%2Fpreferences%3Fintent%3Dunsubscribe";
+    capturePostLoginRedirectFromSearch(search, storage);
+    expect(consumePostLoginRedirect(storage)).toBe(
+      "/email/preferences?intent=unsubscribe",
+    );
+    resetPostLoginNavigationClaim();
+    expect(claimPostLoginNavigation()).toBe(true);
+
+    restorePostLoginStateAfterPageShow(
+      { persisted: true },
+      { pathname: "/signin", search },
+      storage,
+    );
+
+    expect(claimPostLoginNavigation()).toBe(true);
+    expect(consumePostLoginRedirect(storage)).toBe(
+      "/email/preferences?intent=unsubscribe",
+    );
+  });
+
+  it("leaves class-action attribution alone when the sign-in page is restored", () => {
+    const storage = createStorage();
+    const capturedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    storage.setItem(
+      "keenvpn_class_action_attribution",
+      JSON.stringify({
+        path: "/class-actions/disney",
+        slug: "disney",
+        capturedAt,
+      }),
+    );
+    const before = peekClassActionAttribution(storage);
+
+    restorePostLoginStateAfterPageShow(
+      { persisted: true },
+      {
+        pathname: "/signin",
+        search: "?redirect=%2Fclass-actions%2Fdisney",
+      },
+      storage,
+    );
+
+    expect(peekClassActionAttribution(storage)).toEqual(before);
+    expect(consumePostLoginRedirect(storage)).toBe("/class-actions/disney");
   });
 });
 

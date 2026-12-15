@@ -185,6 +185,7 @@ export {
   capturePostLoginRedirectFromSearch,
   claimPostLoginNavigation,
   clearPostLoginRedirect,
+  resetPostLoginNavigationClaim,
   consumePostLoginRedirect,
   sanitizePostLoginRedirect,
 } from './post-login-redirect';
