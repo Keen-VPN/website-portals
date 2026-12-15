@@ -19,6 +19,7 @@ import {
   capturePostLoginRedirectFromSearch,
   claimPostLoginNavigation,
   clearPostLoginRedirect,
+  resetPostLoginNavigationClaim,
   clearRetentionWinbackTokenStorage,
   consumePostLoginRedirect,
   requestEmailOtp,
@@ -219,6 +220,7 @@ const SignIn = () => {
     event.preventDefault();
     if (!emailForOtp || otpCode.length !== 6) return;
 
+    resetPostLoginNavigationClaim();
     setOtpLoading(true);
     const result = await verifyEmailOtp(emailForOtp, otpCode);
     setOtpLoading(false);

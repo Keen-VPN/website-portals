@@ -48,6 +48,15 @@ describe("claimPostLoginNavigation", () => {
     resetPostLoginNavigationClaim();
     expect(claimPostLoginNavigation()).toBe(true);
   });
+
+  it("allows another redirect after the sign-in page is restored from cache", () => {
+    resetPostLoginNavigationClaim();
+    expect(claimPostLoginNavigation()).toBe(true);
+
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+
+    expect(claimPostLoginNavigation()).toBe(true);
+  });
 });
 
 describe("post-login redirect storage", () => {

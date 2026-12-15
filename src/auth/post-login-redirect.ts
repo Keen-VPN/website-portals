@@ -72,11 +72,21 @@ let postLoginNavigationClaimed = false;
 /**
  * Sign-in finishes in more than one place. The first completion keeps its
  * return URL. A later one must not replace that URL with the dashboard.
+ * Back-forward cache restores this module, so a restored sign-in page must
+ * be allowed to redirect again.
  */
 export function claimPostLoginNavigation(): boolean {
   if (postLoginNavigationClaimed) return false;
   postLoginNavigationClaimed = true;
   return true;
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      postLoginNavigationClaimed = false;
+    }
+  });
 }
 
 export function resetPostLoginNavigationClaim(): void {
