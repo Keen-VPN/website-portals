@@ -13462,8 +13462,8 @@ export function adminStartNodeMeshRun(body?: { concurrency?: number }) {
 export interface AdminAppVersionPolicyStored {
   latestVersion: string | null;
   latestBuild: string | null;
+  minSupportedVersion: string | null;
   source: string | null;
-  unsupportedVersions: string | null;
   updateUrl: string | null;
   versionSupportExpiresAt: string | null;
   updatedAt: string;
@@ -13519,7 +13519,9 @@ export async function adminFetchAppVersionPolicies(): Promise<{
 export async function adminUpdateAppVersionPolicy(
   platform: string,
   body: {
-    unsupportedVersions?: string[] | null;
+    latestVersion?: string | null;
+    latestBuild?: string | null;
+    minSupportedVersion?: string | null;
     updateUrl?: string | null;
     versionSupportExpiresAt?: string | null;
   },

@@ -113,8 +113,10 @@ function PlatformCard({
   onSaved: () => void;
 }) {
   const stored = entry.stored;
-  const [unsupported, setUnsupported] = useState(
-    stored?.unsupportedVersions ?? "",
+  const [latestVersion, setLatestVersion] = useState(stored?.latestVersion ?? "");
+  const [latestBuild, setLatestBuild] = useState(stored?.latestBuild ?? "");
+  const [minSupported, setMinSupported] = useState(
+    stored?.minSupportedVersion ?? "",
   );
   const [updateUrl, setUpdateUrl] = useState(stored?.updateUrl ?? "");
   const [expiresAt, setExpiresAt] = useState(
@@ -124,28 +126,38 @@ function PlatformCard({
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
+  const storedExpires = toDateTimeLocalValue(stored?.versionSupportExpiresAt);
+
   // Re-sync the form when the report refreshes (e.g. after save or platform switch).
   useEffect(() => {
-    setUnsupported(stored?.unsupportedVersions ?? "");
+    setLatestVersion(stored?.latestVersion ?? "");
+    setLatestBuild(stored?.latestBuild ?? "");
+    setMinSupported(stored?.minSupportedVersion ?? "");
     setUpdateUrl(stored?.updateUrl ?? "");
-    setExpiresAt(toDateTimeLocalValue(stored?.versionSupportExpiresAt));
+    setExpiresAt(storedExpires);
     setError(null);
-  }, [stored?.unsupportedVersions, stored?.updateUrl, stored?.versionSupportExpiresAt]);
+  }, [
+    stored?.latestVersion,
+    stored?.latestBuild,
+    stored?.minSupportedVersion,
+    stored?.updateUrl,
+    storedExpires,
+  ]);
 
   const dirty =
-    unsupported !== (stored?.unsupportedVersions ?? "") ||
+    latestVersion !== (stored?.latestVersion ?? "") ||
+    latestBuild !== (stored?.latestBuild ?? "") ||
+    minSupported !== (stored?.minSupportedVersion ?? "") ||
     updateUrl !== (stored?.updateUrl ?? "") ||
-    expiresAt !== toDateTimeLocalValue(stored?.versionSupportExpiresAt);
+    expiresAt !== storedExpires;
 
   const save = async () => {
     setSaving(true);
     setError(null);
-    const versions = unsupported
-      .split(",")
-      .map((v) => v.trim())
-      .filter(Boolean);
     const res = await adminUpdateAppVersionPolicy(entry.platform, {
-      unsupportedVersions: versions.length > 0 ? versions : null,
+      latestVersion: latestVersion.trim() || null,
+      latestBuild: latestBuild.trim() || null,
+      minSupportedVersion: minSupported.trim() || null,
       updateUrl: updateUrl.trim() || null,
       versionSupportExpiresAt: fromDateTimeLocalValue(expiresAt),
     });
@@ -186,12 +198,12 @@ function PlatformCard({
           />
           <PolicyRow
             label="Min supported"
-            stored={null}
+            stored={stored?.minSupportedVersion}
             env={entry.env.minSupportedVersion}
           />
           <PolicyRow
-            label="Unsupported builds"
-            stored={stored?.unsupportedVersions}
+            label="Unsupported builds (env only)"
+            stored={null}
             env={entry.env.unsupportedVersions}
             mono
           />
@@ -212,20 +224,45 @@ function PlatformCard({
         {canWrite ? (
           <div className="space-y-3 rounded-lg border border-white/10 bg-white/[0.02] p-3">
             <p className="text-xs text-muted-foreground">
-              Overrides apply on top of env. Clear a field and save to fall
-              back to env. Latest version is set automatically by release
-              approvals; min supported stays env-only.
+              Empty fields fall back to env / pipeline values. Latest version is
+              normally bumped by release approvals — set it manually to pin or
+              correct what clients see. The unsupported-builds blocklist stays
+              env-only; use min supported to floor out old builds instead.
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor={`${entry.platform}-unsupported`}>
-                  Unsupported builds (comma-separated)
+                <Label htmlFor={`${entry.platform}-latest`}>
+                  Latest version
                 </Label>
                 <Input
-                  id={`${entry.platform}-unsupported`}
-                  value={unsupported}
-                  onChange={(e) => setUnsupported(e.target.value)}
-                  placeholder="1.0.9, 1.0.10"
+                  id={`${entry.platform}-latest`}
+                  value={latestVersion}
+                  onChange={(e) => setLatestVersion(e.target.value)}
+                  placeholder="1.4.2"
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${entry.platform}-min`}>
+                  Min supported version
+                </Label>
+                <Input
+                  id={`${entry.platform}-min`}
+                  value={minSupported}
+                  onChange={(e) => setMinSupported(e.target.value)}
+                  placeholder="1.0.0"
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${entry.platform}-build`}>
+                  Latest build
+                </Label>
+                <Input
+                  id={`${entry.platform}-build`}
+                  value={latestBuild}
+                  onChange={(e) => setLatestBuild(e.target.value)}
+                  placeholder="12345"
                   className="font-mono text-xs"
                 />
               </div>
@@ -317,9 +354,9 @@ export default function AdminAppVersionPolicies() {
         </h1>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
           Control which client builds get optional or required update prompts.
-          Latest version is bumped automatically when a store release is
-          approved; the fields below are dashboard overrides with env as
-          fallback.
+          Latest version is normally bumped automatically when a store release
+          is approved, but every field can also be set here — empty values fall
+          back to env.
         </p>
       </div>
 
