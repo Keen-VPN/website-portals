@@ -67,6 +67,22 @@ export function capturePostLoginRedirectFromSearch(
   storage.removeItem(STORAGE_KEY);
 }
 
+let postLoginNavigationClaimed = false;
+
+/**
+ * Sign-in finishes in more than one place. The first completion keeps its
+ * return URL. A later one must not replace that URL with the dashboard.
+ */
+export function claimPostLoginNavigation(): boolean {
+  if (postLoginNavigationClaimed) return false;
+  postLoginNavigationClaimed = true;
+  return true;
+}
+
+export function resetPostLoginNavigationClaim(): void {
+  postLoginNavigationClaimed = false;
+}
+
 export function consumePostLoginRedirect(
   storage: Pick<Storage, "getItem" | "removeItem"> = sessionStorage,
 ): string | null {

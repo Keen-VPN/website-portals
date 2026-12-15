@@ -183,6 +183,7 @@ export {
   POST_LOGIN_REDIRECT_PARAM,
   buildSignInUrl,
   capturePostLoginRedirectFromSearch,
+  claimPostLoginNavigation,
   clearPostLoginRedirect,
   consumePostLoginRedirect,
   sanitizePostLoginRedirect,
