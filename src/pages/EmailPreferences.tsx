@@ -50,6 +50,7 @@ const EmailPreferences = () => {
   );
   const mustSignInToUnsubscribe =
     initialIntent === "unsubscribe" && !sessionToken;
+  const linkOpenAlreadyRecorded = searchParams.get("opened") === "1";
   const mode: Mode = mustSignInToUnsubscribe
     ? "identify"
     : token
@@ -66,6 +67,8 @@ const EmailPreferences = () => {
 
   const [loading, setLoading] = React.useState(mode !== "identify");
   const [saving, setSaving] = React.useState(false);
+  const [signingIn, setSigningIn] = React.useState(false);
+  const signInStarted = React.useRef(false);
   const [error, setError] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [preferences, setPreferences] = React.useState<
@@ -109,6 +112,7 @@ const EmailPreferences = () => {
 
   React.useEffect(() => {
     if (initialIntent !== "unsubscribe" || linkAttemptRecorded.current) return;
+    if (linkOpenAlreadyRecorded) return;
     if (!token && !sessionToken) return;
     linkAttemptRecorded.current = true;
     void recordEmailUnsubscribeAttempt({
@@ -116,7 +120,7 @@ const EmailPreferences = () => {
       token: token || undefined,
       sessionToken: sessionToken || undefined,
     });
-  }, [initialIntent, sessionToken, token]);
+  }, [initialIntent, linkOpenAlreadyRecorded, sessionToken, token]);
 
   React.useEffect(() => {
     if (mode === "identify") return;
@@ -245,12 +249,18 @@ const EmailPreferences = () => {
   };
 
   const signInToUnsubscribe = async () => {
+    if (signInStarted.current) return;
+    signInStarted.current = true;
+    setSigningIn(true);
     await recordEmailUnsubscribeAttempt({
       source: "button",
       token: token || undefined,
     });
     const params = new URLSearchParams({ intent: "unsubscribe" });
-    if (token) params.set("token", token);
+    if (token) {
+      params.set("token", token);
+      params.set("opened", "1");
+    }
     window.location.assign(
       buildSignInUrl({
         redirect: `/email/preferences?${params.toString()}`,
@@ -399,9 +409,10 @@ const EmailPreferences = () => {
                   </p>
                   <Button
                     className="w-full"
+                    disabled={signingIn}
                     onClick={() => void signInToUnsubscribe()}
                   >
-                    Sign in to unsubscribe
+                    {signingIn ? "Signing in..." : "Sign in to unsubscribe"}
                   </Button>
                 </div>
               ) : mode === "identify" ? (
