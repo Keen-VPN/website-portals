@@ -1671,6 +1671,7 @@ export async function recordEmailUnsubscribeAttempt(input: {
   try {
     await fetch(`${BACKEND_URL}/email-preferences/unsubscribe-attempt`, {
       method: "POST",
+      keepalive: true,
       headers: {
         ...JSON_HEADERS,
         ...(input.sessionToken

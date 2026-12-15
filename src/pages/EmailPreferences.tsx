@@ -21,6 +21,7 @@ import {
   getSessionToken,
   recordEmailUnsubscribeAttempt,
   requestEmailPreferencesLink,
+  unsubscribeAllByToken,
   unsubscribeAllForCurrentUser,
   updateEmailCategoryPreferencesByToken,
   updateMyEmailCategoryPreferences,
@@ -243,26 +244,34 @@ const EmailPreferences = () => {
     dropIntentFromUrl();
   };
 
+  const signInToUnsubscribe = async () => {
+    await recordEmailUnsubscribeAttempt({
+      source: "button",
+      token: token || undefined,
+    });
+    const params = new URLSearchParams({ intent: "unsubscribe" });
+    if (token) params.set("token", token);
+    window.location.assign(
+      buildSignInUrl({
+        redirect: `/email/preferences?${params.toString()}`,
+      }),
+    );
+  };
+
   const handleUnsubscribeAll = async () => {
     if (!sessionToken) {
-      void recordEmailUnsubscribeAttempt({
-        source: "button",
-        token: token || undefined,
-      });
-      window.location.assign(
-        buildSignInUrl({
-          redirect: "/email/preferences?intent=unsubscribe",
-        }),
-      );
+      await signInToUnsubscribe();
       return;
     }
     setSaving(true);
-    void recordEmailUnsubscribeAttempt({
+    await recordEmailUnsubscribeAttempt({
       source: "button",
       sessionToken,
       token: token || undefined,
     });
-    const response = await unsubscribeAllForCurrentUser(sessionToken);
+    const response = token
+      ? await unsubscribeAllByToken(token)
+      : await unsubscribeAllForCurrentUser(sessionToken);
     setSaving(false);
     if (!applyResponse(response)) {
       toast({
@@ -318,9 +327,11 @@ const EmailPreferences = () => {
               </div>
               <CardTitle className="text-2xl">Your email preferences</CardTitle>
               <CardDescription>
-                {mode === "identify"
-                  ? "Enter the address you receive KeenVPN emails on and we'll send you a preference link."
-                  : "Choose which emails you'd like to receive from KeenVPN."}
+                {mustSignInToUnsubscribe
+                  ? "Sign in to the KeenVPN account that receives these emails before you can unsubscribe."
+                  : mode === "identify"
+                    ? "Enter the address you receive KeenVPN emails on and we'll send you a preference link."
+                    : "Choose which emails you'd like to receive from KeenVPN."}
                 {email ? (
                   <span className="mt-1 block break-all font-medium text-foreground">
                     {email}
@@ -388,17 +399,7 @@ const EmailPreferences = () => {
                   </p>
                   <Button
                     className="w-full"
-                    onClick={() => {
-                      void recordEmailUnsubscribeAttempt({
-                        source: "button",
-                        token: token || undefined,
-                      });
-                      window.location.assign(
-                        buildSignInUrl({
-                          redirect: "/email/preferences?intent=unsubscribe",
-                        }),
-                      );
-                    }}
+                    onClick={() => void signInToUnsubscribe()}
                   >
                     Sign in to unsubscribe
                   </Button>
