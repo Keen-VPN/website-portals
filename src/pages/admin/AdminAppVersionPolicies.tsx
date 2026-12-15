@@ -51,7 +51,9 @@ function toDateTimeLocalValue(iso: string | null | undefined): string {
 function fromDateTimeLocalValue(value: string): string | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
-  const date = new Date(trimmed);
+  // The input is labeled UTC — parse it as UTC, not browser-local time.
+  const hasSeconds = trimmed.length > 16;
+  const date = new Date(`${trimmed}${hasSeconds ? "Z" : ":00Z"}`);
   if (Number.isNaN(date.getTime())) return null;
   return date.toISOString();
 }
@@ -320,6 +322,7 @@ function PlatformCard({
 
 export default function AdminAppVersionPolicies() {
   const { can } = useAdminAuth();
+  const canRead = can("app_versions.read");
   const canWrite = can("app_versions.write");
   const [report, setReport] = useState<AdminAppVersionPolicyReport | null>(
     null,
@@ -327,24 +330,44 @@ export default function AdminAppVersionPolicies() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (silent = false) => {
-    if (!silent) {
-      setLoading(true);
+  const load = useCallback(
+    async (silent = false) => {
+      if (!canRead) {
+        setLoading(false);
+        return;
+      }
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+      }
+      const res = await adminFetchAppVersionPolicies();
+      if (!res.ok || !res.data) {
+        setError(res.error ?? "Failed to load version policies");
+        setLoading(false);
+        return;
+      }
+      setReport(res.data);
       setError(null);
-    }
-    const res = await adminFetchAppVersionPolicies();
-    if (!res.ok || !res.data) {
-      setError(res.error ?? "Failed to load version policies");
       setLoading(false);
-      return;
-    }
-    setReport(res.data);
-    setLoading(false);
-  }, []);
+    },
+    [canRead],
+  );
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  if (!canRead) {
+    return (
+      <div className="rounded-xl border border-border bg-card p-6">
+        <h2 className="text-xl font-semibold">App version policies</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Your admin account does not have permission to view app version
+          policies.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
