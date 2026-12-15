@@ -1662,6 +1662,32 @@ export function unsubscribeAllForCurrentUser(sessionToken: string) {
   );
 }
 
+/** Opened the unsubscribe link or clicked Unsubscribe, before opt-out is saved. */
+export async function recordEmailUnsubscribeAttempt(input: {
+  source: "link" | "button";
+  token?: string;
+  sessionToken?: string;
+}): Promise<void> {
+  try {
+    await fetch(`${BACKEND_URL}/email-preferences/unsubscribe-attempt`, {
+      method: "POST",
+      keepalive: true,
+      headers: {
+        ...JSON_HEADERS,
+        ...(input.sessionToken
+          ? { Authorization: `Bearer ${input.sessionToken}` }
+          : {}),
+      },
+      body: JSON.stringify({
+        source: input.source,
+        ...(input.token ? { token: input.token } : {}),
+      }),
+    });
+  } catch {
+    // The preference page still has to load if this ping fails.
+  }
+}
+
 /** Untokenised visitor: mail them their own preference link. */
 export async function requestEmailPreferencesLink(
   email: string,
@@ -13544,4 +13570,110 @@ export function adminStartNodeMeshRun(body?: { concurrency?: number }) {
     method: "POST",
     body: JSON.stringify(body ?? {}),
   }, "Failed to start mesh run");
+}
+
+export interface AdminAppVersionPolicyStored {
+  latestVersion: string | null;
+  latestBuild: string | null;
+  minSupportedVersion: string | null;
+  source: string | null;
+  updateUrl: string | null;
+  versionSupportExpiresAt: string | null;
+  updatedAt: string;
+}
+
+export interface AdminAppVersionPolicyEnv {
+  latestVersion: string | null;
+  minSupportedVersion: string | null;
+  unsupportedVersions: string | null;
+  updateUrl: string | null;
+  versionSupportExpiresAt: string | null;
+}
+
+export interface AdminAppVersionPolicyPlatform {
+  platform: string;
+  stored: AdminAppVersionPolicyStored | null;
+  env: AdminAppVersionPolicyEnv;
+}
+
+export interface AdminAppVersionPolicyReport {
+  platforms: AdminAppVersionPolicyPlatform[];
+}
+
+export async function adminFetchAppVersionPolicies(): Promise<{
+  ok: boolean;
+  data?: AdminAppVersionPolicyReport;
+  error?: string;
+}> {
+  try {
+    const response = await fetch(`${BACKEND_URL}/admin/app-version-policy`, {
+      credentials: "include",
+    });
+    const raw: unknown = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: extractBackendErrorMessage(
+          raw,
+          "Failed to load app version policies",
+        ),
+      };
+    }
+    const record = raw as { data?: AdminAppVersionPolicyReport };
+    return { ok: true, data: record.data };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "Network error",
+    };
+  }
+}
+
+export async function adminUpdateAppVersionPolicy(
+  platform: string,
+  body: {
+    latestVersion?: string | null;
+    latestBuild?: string | null;
+    minSupportedVersion?: string | null;
+    updateUrl?: string | null;
+    versionSupportExpiresAt?: string | null;
+  },
+): Promise<{
+  ok: boolean;
+  data?: AdminAppVersionPolicyStored & {
+    platform: string;
+    latestVersion: string | null;
+  };
+  error?: string;
+}> {
+  try {
+    const response = await fetch(
+      `${BACKEND_URL}/admin/app-version-policy/${encodeURIComponent(platform)}`,
+      {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+    );
+    const raw: unknown = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: extractBackendErrorMessage(
+          raw,
+          "Failed to save app version policy",
+        ),
+      };
+    }
+    const record = raw as {
+      data?: AdminAppVersionPolicyStored & { platform: string };
+    };
+    return { ok: true, data: record.data };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "Network error",
+    };
+  }
 }

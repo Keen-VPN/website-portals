@@ -20,6 +20,7 @@ import {
   Share2,
   Mic2,
   Scale,
+  Smartphone,
 } from "lucide-react";
 import { useFeatureFlags } from "@/lib/feature-flags";
 
@@ -238,6 +239,15 @@ export default function AdminSidebarLayout() {
               >
                 <DollarSign className="h-4 w-4" />
                 Pricing
+              </NavLink>
+            ) : null}
+            {can("app_versions.read") ? (
+              <NavLink
+                to="/admin/app-version-policies"
+                className={({ isActive }) => linkClass(isActive)}
+              >
+                <Smartphone className="h-4 w-4" />
+                App Versions
               </NavLink>
             ) : null}
             <NavLink

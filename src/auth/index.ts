@@ -37,6 +37,7 @@ export {
   fetchMyEmailCategoryPreferences,
   updateMyEmailCategoryPreferences,
   unsubscribeAllForCurrentUser,
+  recordEmailUnsubscribeAttempt,
   requestEmailPreferencesLink,
   type EmailCategoryPreference,
   type EmailCategoryPreferencesResponse,

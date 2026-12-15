@@ -92,6 +92,9 @@ const AdminSubscriptions = lazy(
 );
 const AdminFreeAccess = lazy(() => import("./pages/admin/AdminFreeAccess"));
 const AdminPricing = lazy(() => import("./pages/admin/AdminPricing"));
+const AdminAppVersionPolicies = lazy(
+  () => import("./pages/admin/AdminAppVersionPolicies"),
+);
 const AdminChurn = lazy(() => import("./pages/admin/AdminChurn"));
 const AdminSubscriptionAnalytics = lazy(
   () => import("./pages/admin/AdminSubscriptionAnalytics"),
@@ -452,6 +455,10 @@ const App = () => (
                 <Route path="subscriptions" element={<AdminSubscriptions />} />
                 <Route path="free-access" element={<AdminFreeAccess />} />
                 <Route path="pricing" element={<AdminPricing />} />
+                <Route
+                  path="app-version-policies"
+                  element={<AdminAppVersionPolicies />}
+                />
                 <Route path="churn" element={<AdminChurn />} />
                 <Route
                   path="subscription-analytics"
