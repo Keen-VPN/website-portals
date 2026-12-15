@@ -578,7 +578,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 return;
               }
 
-              // Normal web flow - always land on account after login.
+              // Web sign-in returns to the saved page, or the dashboard when there is none.
               if (
                 window.location.pathname !== '/account' &&
                 claimPostLoginNavigation()
