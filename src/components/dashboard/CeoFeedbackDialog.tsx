@@ -1,4 +1,4 @@
-import { useRef, useState, type ClipboardEvent } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent } from "react";
 import {
   ArrowRight,
   Check,
@@ -16,22 +16,32 @@ import {
 } from "@/lib/ceo-feedback";
 
 const MAX_CHARACTERS = 1000;
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export default function CeoFeedbackDialog() {
   const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const launchRef = useRef<HTMLButtonElement>(null);
+  const attachRequest = useRef(0);
+  const closeRef = useRef<() => void>(() => undefined);
+  const skipLaunchFocus = useRef(true);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [image, setImage] = useState<CeoFeedbackImage | null>(null);
+  const [attaching, setAttaching] = useState(false);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const canSend = !sending && message.trim().length > 0;
+  const canSend = !sending && !attaching && message.trim().length > 0;
 
   const reset = () => {
+    attachRequest.current += 1;
     setMessage("");
     setImage(null);
+    setAttaching(false);
     setError(null);
     setSent(false);
     setSending(false);
@@ -45,12 +55,19 @@ export default function CeoFeedbackDialog() {
 
   const attachFile = async (file: File | null | undefined) => {
     if (!file) return;
+    const requestId = attachRequest.current + 1;
+    attachRequest.current = requestId;
+    setAttaching(true);
+    setError(null);
     try {
       const next = await readFeedbackImage(file);
+      if (attachRequest.current !== requestId) return;
       setImage(next);
-      setError(null);
     } catch (err) {
+      if (attachRequest.current !== requestId) return;
       setError(err instanceof Error ? err.message : "That image could not be opened.");
+    } finally {
+      if (attachRequest.current === requestId) setAttaching(false);
     }
   };
 
@@ -75,7 +92,7 @@ export default function CeoFeedbackDialog() {
 
   const send = async () => {
     const trimmed = message.trim();
-    if (!trimmed || sending) return;
+    if (!trimmed || sending || attaching) return;
     setSending(true);
     setError(null);
     try {
@@ -97,10 +114,73 @@ export default function CeoFeedbackDialog() {
     }
   };
 
+  closeRef.current = close;
+
+  useEffect(() => {
+    if (!open) return;
+
+    const focusInitial = () => {
+      const root = dialogRef.current;
+      if (!root) return;
+      const preferred =
+        root.querySelector<HTMLElement>("textarea:not([disabled])") ??
+        root.querySelector<HTMLElement>("button:not([disabled])") ??
+        root;
+      preferred.focus();
+    };
+    const focusTimer = window.setTimeout(focusInitial, 0);
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const root = dialogRef.current;
+      if (!root) return;
+      const focusables = Array.from(
+        root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      ).filter((el) => !el.hasAttribute("disabled") && el.tabIndex !== -1);
+      if (focusables.length === 0) {
+        event.preventDefault();
+        root.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey) {
+        if (active === first || !root.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !root.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, sent]);
+
+  useEffect(() => {
+    if (skipLaunchFocus.current) {
+      skipLaunchFocus.current = false;
+      return;
+    }
+    if (!open) launchRef.current?.focus();
+  }, [open]);
+
   return (
     <>
       {!open && (
         <button
+          ref={launchRef}
           type="button"
           onClick={() => setOpen(true)}
           className="ceo-feedback-launch fixed bottom-5 right-4 z-40 rounded-xl border border-[#d7deea] bg-white px-4 py-2.5 text-[13px] font-semibold text-[#0f2040] shadow-[0_8px_24px_rgba(15,32,64,0.12)] transition hover:bg-[#f7f9fc] sm:bottom-6 sm:right-6"
@@ -113,14 +193,17 @@ export default function CeoFeedbackDialog() {
         <div className="fixed inset-0 z-50" onPaste={onPaste}>
           <button
             type="button"
+            tabIndex={-1}
             aria-label="Close feedback"
             className="absolute inset-0 bg-[#0f2040]/20"
             onClick={close}
           />
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="ceo-feedback-title"
+            tabIndex={-1}
             className="ceo-feedback-card absolute inset-x-3 bottom-3 flex max-h-[calc(100vh-24px)] flex-col overflow-hidden rounded-[22px] border border-[#e6ebf2] bg-white shadow-[0_24px_60px_rgba(15,32,64,0.18)] sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[420px]"
           >
             {sent ? (
@@ -211,7 +294,10 @@ export default function CeoFeedbackDialog() {
                       }
                       className="w-full resize-none rounded-xl border border-[#d9e1ec] bg-[#fbfcfe] px-3.5 pb-8 pt-3 text-[14px] leading-6 text-[#0f2040] outline-none placeholder:text-[#8b97a8] focus:border-[#7aa2e3]"
                     />
-                    <p className="pointer-events-none absolute bottom-2.5 right-3 text-[12px] font-medium tabular-nums text-[#8b97a8]">
+                    <p
+                      aria-live="polite"
+                      className="pointer-events-none absolute bottom-2.5 right-3 text-[12px] font-medium tabular-nums text-[#8b97a8]"
+                    >
                       {message.length} / {MAX_CHARACTERS}
                     </p>
                   </div>
@@ -256,7 +342,7 @@ export default function CeoFeedbackDialog() {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    disabled={sending}
+                    disabled={sending || attaching}
                     aria-label="Attach an image"
                     className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#d9e1ec] text-[#0f2040] hover:bg-[#f7f9fc] disabled:opacity-50"
                   >

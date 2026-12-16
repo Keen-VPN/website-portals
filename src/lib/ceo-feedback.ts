@@ -2,11 +2,11 @@ import { BACKEND_URL, getSessionToken } from "@/auth/backend";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-export type CeoFeedbackImage = {
+export interface CeoFeedbackImage {
   filename: string;
   contentType: string;
   base64: string;
-};
+}
 
 export async function submitCeoFeedback(input: {
   message: string;
@@ -38,7 +38,7 @@ export async function submitCeoFeedback(input: {
     body: JSON.stringify(body),
   });
 
-  if (response.status === 201 || response.status === 200) return;
+  if (response.ok) return;
 
   let message = "Feedback could not be sent. Try again.";
   try {
