@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import CeoFeedbackDialog from "./CeoFeedbackDialog";
 import DashboardSidebar from "./DashboardSidebar";
 import DashboardTopBar from "./DashboardTopBar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -80,6 +81,7 @@ export default function DashboardLayout() {
         <main className="flex-1 overflow-x-hidden overflow-y-auto">
           <Outlet />
         </main>
+        <CeoFeedbackDialog />
       </div>
     </div>
   );
