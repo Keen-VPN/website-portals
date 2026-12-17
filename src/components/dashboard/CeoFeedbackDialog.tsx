@@ -105,9 +105,11 @@ export default function CeoFeedbackDialog() {
       setSent(true);
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Feedback could not be sent. Check your connection and try again.",
+        err instanceof TypeError
+          ? "Feedback could not be sent. Check your connection and try again."
+          : err instanceof Error
+            ? err.message
+            : "Feedback could not be sent. Check your connection and try again.",
       );
     } finally {
       setSending(false);
@@ -151,7 +153,7 @@ export default function CeoFeedbackDialog() {
       const last = focusables[focusables.length - 1];
       const active = document.activeElement;
       if (event.shiftKey) {
-        if (active === first || !root.contains(active)) {
+        if (active === first || active === root || !root.contains(active)) {
           event.preventDefault();
           last.focus();
         }

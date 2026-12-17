@@ -1,6 +1,10 @@
 import { BACKEND_URL, getSessionToken } from "@/auth/backend";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+/** Matches the CEO feedback DTO. A 5 MB file encodes under this. */
+const MAX_IMAGE_BASE64_CHARS = 7_000_000;
+const NETWORK_ERROR =
+  "Feedback could not be sent. Check your connection and try again.";
 
 export interface CeoFeedbackImage {
   filename: string;
@@ -32,11 +36,17 @@ export async function submitCeoFeedback(input: {
   const token = getSessionToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const response = await fetch(`${BACKEND_URL}/ceo-feedback`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${BACKEND_URL}/ceo-feedback`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+  } catch (err) {
+    if (err instanceof TypeError) throw new Error(NETWORK_ERROR);
+    throw err;
+  }
 
   if (response.ok) return;
 
@@ -70,6 +80,9 @@ export async function readFeedbackImage(
   const dataUrl = await readAsDataUrl(file);
   const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] ?? "" : dataUrl;
   if (!base64) throw new Error("That image could not be opened.");
+  if (base64.length > MAX_IMAGE_BASE64_CHARS || file.size > MAX_IMAGE_BYTES) {
+    throw new Error("Image must be 5 MB or smaller.");
+  }
   return {
     filename: file.name || screenshotName(file.type),
     contentType: file.type === "image/jpg" ? "image/jpeg" : file.type,
