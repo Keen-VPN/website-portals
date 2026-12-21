@@ -143,7 +143,7 @@ export default function FirstYearOfferClaim() {
                 You will not be charged until the trial ends.
               </p>
               {storageError ? (
-                <p className="mb-4 text-[13px] text-[#d14343]">
+                <p role="alert" className="mb-4 text-[13px] text-[#d14343]">
                   This browser blocked saving the offer. Allow site data for
                   KeenVPN, then try again.
                 </p>

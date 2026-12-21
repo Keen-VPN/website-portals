@@ -621,23 +621,17 @@ const Subscribe = () => {
         undefined,
         offerToken,
       );
-      if (
-        !result.success &&
-        offerToken &&
-        /offer/i.test(result.error || "")
-      ) {
-        clearFirstYearOfferToken();
-        throw new Error(
-          result.error ||
-            "This offer could not be applied. Subscribe again to continue at the regular price.",
-        );
-      }
-
       if (!result.success) {
         if (result.errorCode === CHECKOUT_ERROR_SESSION_EXPIRED) {
           await handleSessionExpiredAndLogout();
           setCheckoutLoading(false);
           return;
+        }
+        if (offerToken && /offer/i.test(result.error || "")) {
+          clearFirstYearOfferToken();
+          throw new Error(
+            "This offer could not be applied. Subscribe again to continue at the regular price.",
+          );
         }
         throw new Error(result.error || "Failed to create checkout session");
       }
