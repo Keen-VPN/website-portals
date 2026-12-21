@@ -1,18 +1,31 @@
 const STORAGE_KEY = "keenvpn_first_year_offer_token";
 
-export function storeFirstYearOfferToken(token: string): void {
+export function storeFirstYearOfferToken(token: string): boolean {
   const trimmed = token.trim();
-  if (!trimmed) return;
-  sessionStorage.setItem(STORAGE_KEY, trimmed);
+  if (!trimmed) return false;
+  try {
+    sessionStorage.setItem(STORAGE_KEY, trimmed);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function getFirstYearOfferToken(): string | null {
-  const token = sessionStorage.getItem(STORAGE_KEY)?.trim();
-  return token || null;
+  try {
+    const token = sessionStorage.getItem(STORAGE_KEY)?.trim();
+    return token || null;
+  } catch {
+    return null;
+  }
 }
 
 export function clearFirstYearOfferToken(): void {
-  sessionStorage.removeItem(STORAGE_KEY);
+  try {
+    sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Site data is blocked. Checkout continues without a saved offer token.
+  }
 }
 
 export function firstYearOfferCancelAmounts(preview: {

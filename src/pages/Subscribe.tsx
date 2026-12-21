@@ -29,6 +29,7 @@ import {
   getSessionToken,
   recordSignupStarted,
   recordTrialCtaEvent,
+  CHECKOUT_ERROR_OFFER_INVALID,
   CHECKOUT_ERROR_SESSION_EXPIRED,
 } from "@/auth/backend";
 import {
@@ -613,7 +614,7 @@ const Subscribe = () => {
       const cancelUrl = `${window.location.origin}/pricing`;
 
       const offerToken = getFirstYearOfferToken() ?? undefined;
-      let result = await createCheckoutSession(
+      const result = await createCheckoutSession(
         sessionToken,
         planId,
         successUrl,
@@ -621,25 +622,21 @@ const Subscribe = () => {
         undefined,
         offerToken,
       );
-      if (
-        !result.success &&
-        offerToken &&
-        /offer/i.test(result.error || "")
-      ) {
-        clearFirstYearOfferToken();
-        result = await createCheckoutSession(
-          sessionToken,
-          planId,
-          successUrl,
-          cancelUrl,
-        );
-      }
-
       if (!result.success) {
         if (result.errorCode === CHECKOUT_ERROR_SESSION_EXPIRED) {
           await handleSessionExpiredAndLogout();
           setCheckoutLoading(false);
           return;
+        }
+        if (
+          offerToken &&
+          (result.errorCode === CHECKOUT_ERROR_OFFER_INVALID ||
+            /offer/i.test(result.error))
+        ) {
+          clearFirstYearOfferToken();
+          throw new Error(
+            "This offer could not be applied. Subscribe again to continue at the regular price.",
+          );
         }
         throw new Error(result.error || "Failed to create checkout session");
       }
