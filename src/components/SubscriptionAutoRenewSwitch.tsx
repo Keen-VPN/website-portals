@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -18,6 +17,8 @@ import {
   isStripeSubscription,
 } from "@/lib/subscription-cta";
 import { formatSubscriptionEndDate } from "@/lib/format-subscription-date";
+import { FirstYearOfferDialog } from "@/components/FirstYearOfferDialog";
+import { useFirstYearCancelOffer } from "@/hooks/use-first-year-cancel-offer";
 
 interface SubscriptionAutoRenewSwitchProps {
   subscription: SubscriptionData;
@@ -34,7 +35,6 @@ export function SubscriptionAutoRenewSwitch({
   onCancel,
   onManageBilling,
 }: SubscriptionAutoRenewSwitchProps) {
-  const [confirmOpen, setConfirmOpen] = useState(false);
   const autoRenewOn = !subscription.cancelAtPeriodEnd;
   const canTurnOff = canCancelStripeOnWebsite(subscription);
   const canShowSwitch =
@@ -42,6 +42,20 @@ export function SubscriptionAutoRenewSwitch({
     subscription.canManageBilling === true &&
     hasManageableSubscription(subscription);
   const endLabel = formatSubscriptionEndDate(subscription.endDate);
+  const {
+    confirmOpen,
+    setConfirmOpen,
+    offerOpen,
+    setOfferOpen,
+    offerPreview,
+    offerLoading,
+    acceptingOffer,
+    decliningOffer,
+    openCancelFlow,
+    handleConfirmCancel,
+    handleAcceptOffer,
+    handleDeclineOffer,
+  } = useFirstYearCancelOffer({ enabled: true, onCancel });
 
   if (!canShowSwitch) {
     return null;
@@ -55,14 +69,7 @@ export function SubscriptionAutoRenewSwitch({
       return;
     }
     if (autoRenewOn && canTurnOff) {
-      setConfirmOpen(true);
-    }
-  };
-
-  const handleConfirmCancel = async () => {
-    const result = await Promise.resolve(onCancel());
-    if (result !== false) {
-      setConfirmOpen(false);
+      void openCancelFlow();
     }
   };
 
@@ -74,6 +81,7 @@ export function SubscriptionAutoRenewSwitch({
         disabled={
           cancelling ||
           portalLoading ||
+          offerLoading ||
           (!autoRenewOn && !onManageBilling)
         }
         aria-label="Auto-renew subscription"
@@ -132,6 +140,15 @@ export function SubscriptionAutoRenewSwitch({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <FirstYearOfferDialog
+        open={offerOpen}
+        preview={offerPreview}
+        accepting={acceptingOffer}
+        declining={decliningOffer || cancelling}
+        onAccept={() => void handleAcceptOffer()}
+        onDecline={() => void handleDeclineOffer()}
+        onOpenChange={setOfferOpen}
+      />
     </>
   );
 }

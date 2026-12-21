@@ -2607,6 +2607,111 @@ export async function recordSubscriptionProductEvent(
   }
 }
 
+export interface FirstYearOfferPreview {
+  eligible: boolean;
+  reason?: string;
+  annualPrice: number;
+  discountedAnnualPrice: number;
+  monthlyPrice?: number;
+  discountedMonthlyPrice?: number;
+  price?: number;
+  discountedPrice?: number;
+  renewalPrice: number;
+  billingPeriod?: "month" | "year" | null;
+  currency: string;
+  trialEndsAt: string | null;
+  switchesToAnnual: boolean;
+}
+
+export async function previewCancelFirstYearOffer(
+  sessionToken: string,
+): Promise<FirstYearOfferPreview | null> {
+  try {
+    const response = await fetch(`${BACKEND_URL}/first-year-offer/cancel-preview`, {
+      headers: { Authorization: `Bearer ${sessionToken}` },
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as FirstYearOfferPreview;
+  } catch {
+    return null;
+  }
+}
+
+export async function acceptCancelFirstYearOffer(
+  sessionToken: string,
+): Promise<{ success: boolean; message?: string; error?: string }> {
+  try {
+    const response = await fetch(`${BACKEND_URL}/first-year-offer/cancel-accept`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${sessionToken}`,
+      },
+    });
+    const data = (await response.json().catch(() => ({}))) as {
+      success?: boolean;
+      message?: string;
+      error?: string;
+    };
+    if (!response.ok || data.success === false) {
+      return {
+        success: false,
+        error: extractBackendErrorMessage(data, "Could not apply this offer"),
+      };
+    }
+    return { success: true, message: data.message };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Could not apply this offer",
+    };
+  }
+}
+
+export async function declineCancelFirstYearOffer(
+  sessionToken: string,
+): Promise<{ success: boolean }> {
+  try {
+    const response = await fetch(`${BACKEND_URL}/first-year-offer/cancel-decline`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${sessionToken}`,
+      },
+    });
+    return { success: response.ok };
+  } catch {
+    return { success: false };
+  }
+}
+
+export async function previewFirstYearOfferClaim(
+  token: string,
+): Promise<FirstYearOfferPreview> {
+  const unavailable = (reason: string): FirstYearOfferPreview => ({
+    eligible: false,
+    reason,
+    annualPrice: 0,
+    discountedAnnualPrice: 0,
+    renewalPrice: 0,
+    currency: "USD",
+    trialEndsAt: null,
+    switchesToAnnual: false,
+  });
+  try {
+    const response = await fetch(
+      `${BACKEND_URL}/first-year-offer/claim-preview?token=${encodeURIComponent(token)}`,
+    );
+    const data = (await response.json().catch(() => ({}))) as FirstYearOfferPreview;
+    if (!response.ok) {
+      return unavailable(response.status >= 500 ? "unavailable" : "invalid_token");
+    }
+    return data;
+  } catch {
+    return unavailable("unavailable");
+  }
+}
+
 export async function cancelSubscription(
   sessionToken: string,
 ): Promise<{ success: boolean; error?: string }> {
@@ -2858,6 +2963,7 @@ export async function createCheckoutSession(
   successUrl?: string,
   cancelUrl?: string,
   seatCount?: number,
+  offerToken?: string,
 ): Promise<CreateCheckoutResult> {
   try {
     const response = await fetch(`${BACKEND_URL}/payment/stripe/checkout`, {
@@ -2871,6 +2977,7 @@ export async function createCheckoutSession(
         successUrl,
         cancelUrl,
         ...(seatCount !== undefined ? { seatCount } : {}),
+        ...(offerToken ? { offerToken } : {}),
       }),
     });
 

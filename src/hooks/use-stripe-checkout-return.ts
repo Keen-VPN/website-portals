@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { getSessionToken } from "@/auth/backend";
+import { clearFirstYearOfferToken } from "@/auth/first-year-offer";
 import {
   clearStripeCheckoutReturn,
   dismissStripePostCheckoutUi,
@@ -64,6 +65,7 @@ export function useStripeCheckoutReturn(appStoreUrl?: string) {
 
   useEffect(() => {
     if (!hasStripeSessionId) return;
+    clearFirstYearOfferToken();
     markStripeCheckoutReturn(stripeSessionId);
     setShowPostCheckoutUi(shouldShowStripePostCheckoutUi());
   }, [hasStripeSessionId, stripeSessionId]);
