@@ -8,7 +8,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { AlertTriangle, Loader2, XCircle } from "lucide-react";
 import { AppleIapSubscriptionsCta } from "@/components/AppleIapSubscriptionsCta";
@@ -20,6 +19,16 @@ import {
   isStripeSubscription,
 } from "@/lib/subscription-cta";
 import { formatSubscriptionEndDate } from "@/lib/format-subscription-date";
+import { FirstYearOfferDialog } from "@/components/FirstYearOfferDialog";
+import { getSessionToken } from "@/auth";
+import {
+  acceptCancelFirstYearOffer,
+  declineCancelFirstYearOffer,
+  previewCancelFirstYearOffer,
+  type FirstYearOfferPreview,
+} from "@/auth/backend";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface SubscriptionCancellationControlsProps {
   subscription: SubscriptionData;
@@ -45,6 +54,15 @@ export function SubscriptionCancellationControls({
   showCancelButton = true,
 }: SubscriptionCancellationControlsProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [offerOpen, setOfferOpen] = useState(false);
+  const [offerPreview, setOfferPreview] = useState<FirstYearOfferPreview | null>(
+    null,
+  );
+  const [offerLoading, setOfferLoading] = useState(false);
+  const [acceptingOffer, setAcceptingOffer] = useState(false);
+  const [decliningOffer, setDecliningOffer] = useState(false);
+  const { toast } = useToast();
+  const { refreshSubscription } = useAuth();
   const isStripe = isStripeSubscription(subscription);
   const canCancelStripe = canCancelStripeOnWebsite(subscription);
   const isApple = subscription.subscriptionType === "apple_iap";
@@ -55,6 +73,58 @@ export function SubscriptionCancellationControls({
     const result = await Promise.resolve(onCancel());
     if (result !== false) {
       setConfirmOpen(false);
+    }
+  };
+
+  const openCancelFlow = async () => {
+    const token = getSessionToken();
+    if (token && isStripe) {
+      setOfferLoading(true);
+      const preview = await previewCancelFirstYearOffer(token);
+      setOfferLoading(false);
+      if (preview?.eligible) {
+        setOfferPreview(preview);
+        setOfferOpen(true);
+        return;
+      }
+    }
+    setConfirmOpen(true);
+  };
+
+  const handleAcceptOffer = async () => {
+    const token = getSessionToken();
+    if (!token) return;
+    setAcceptingOffer(true);
+    const result = await acceptCancelFirstYearOffer(token);
+    setAcceptingOffer(false);
+    if (!result.success) {
+      toast({
+        title: "Offer unavailable",
+        description: result.error || "Please try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setOfferOpen(false);
+    await refreshSubscription();
+    toast({
+      title: "50% off saved",
+      description:
+        result.message ||
+        "Your free trial stays active, and you will not be charged today.",
+    });
+  };
+
+  const handleDeclineOffer = async () => {
+    const token = getSessionToken();
+    setDecliningOffer(true);
+    if (token) {
+      await declineCancelFirstYearOffer(token);
+    }
+    const result = await Promise.resolve(onCancel());
+    setDecliningOffer(false);
+    if (result !== false) {
+      setOfferOpen(false);
     }
   };
 
@@ -159,15 +229,28 @@ export function SubscriptionCancellationControls({
             }
           }}
         >
-          <AlertDialogTrigger asChild>
-            <Button
-              variant="destructive"
-              className="w-full rounded-[8px] bg-[#d14343] text-white hover:bg-[#d14343]/90"
-            >
+          <Button
+            variant="destructive"
+            className="w-full rounded-[8px] bg-[#d14343] text-white hover:bg-[#d14343]/90"
+            disabled={offerLoading}
+            onClick={() => void openCancelFlow()}
+          >
+            {offerLoading ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
               <XCircle className="mr-2 h-4 w-4" />
-              Turn off auto-renewal
-            </Button>
-          </AlertDialogTrigger>
+            )}
+            Turn off auto-renewal
+          </Button>
+          <FirstYearOfferDialog
+            open={offerOpen}
+            preview={offerPreview}
+            accepting={acceptingOffer}
+            declining={decliningOffer || cancelling}
+            onAccept={() => void handleAcceptOffer()}
+            onDecline={() => void handleDeclineOffer()}
+            onOpenChange={setOfferOpen}
+          />
           {/* Branded light surface — matches dashboard / new marketing UI */}
           <AlertDialogContent className="dashboard-surface gap-5 border-[#e3e8f0] bg-white p-6 text-[#0f2040] shadow-[0px_16px_40px_rgba(15,32,64,0.16)] sm:rounded-[16px]">
             <AlertDialogHeader>

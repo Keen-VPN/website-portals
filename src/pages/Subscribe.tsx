@@ -31,6 +31,10 @@ import {
   recordTrialCtaEvent,
   CHECKOUT_ERROR_SESSION_EXPIRED,
 } from "@/auth/backend";
+import {
+  clearFirstYearOfferToken,
+  getFirstYearOfferToken,
+} from "@/auth/first-year-offer";
 import { queuePostHogSignupMethodSelected } from "@/lib/posthog-analytics";
 import {
   canStartFreeTrial,
@@ -122,7 +126,8 @@ const matchesRequestedPlan = (plan: ApiPlan, requestedPlanId: string) => {
   if (plan.id === requestedPlanId) return true;
   if (
     requestedPlanId === "premium_annual" ||
-    requestedPlanId === "premium_yearly"
+    requestedPlanId === "premium_yearly" ||
+    requestedPlanId === "individual-annual"
   ) {
     return isAnnualPlan(plan) && plan.id.toLowerCase().includes("premium");
   }
@@ -507,7 +512,11 @@ const Subscribe = () => {
                 purchasablePlans.some((plan) => getPlanTier(plan) === tier),
               ) ?? "premium");
 
-          applyTierSelection(initialTier, purchasablePlans, planIdParam);
+          applyTierSelection(
+            initialTier,
+            purchasablePlans,
+            planIdParam,
+          );
         } else {
           console.error("Failed to load plan:", response.error);
           if (planIdParam) {
@@ -604,12 +613,18 @@ const Subscribe = () => {
         : `${window.location.origin}/dashboard?session_id={CHECKOUT_SESSION_ID}${aswebSuffix}`;
       const cancelUrl = `${window.location.origin}/pricing`;
 
+      const offerToken = getFirstYearOfferToken() ?? undefined;
       const result = await createCheckoutSession(
         sessionToken,
         planId,
         successUrl,
         cancelUrl,
+        undefined,
+        offerToken,
       );
+      if (result.success && offerToken) {
+        clearFirstYearOfferToken();
+      }
 
       if (!result.success) {
         if (result.errorCode === CHECKOUT_ERROR_SESSION_EXPIRED) {
