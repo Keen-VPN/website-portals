@@ -7,6 +7,7 @@ import { buildSignInUrl } from "@/auth/post-login-redirect";
 import {
   clearFirstYearOfferToken,
   firstYearOfferClaimAmounts,
+  getFirstYearOfferToken,
   storeFirstYearOfferToken,
 } from "@/auth/first-year-offer";
 import { formatCurrency } from "@/lib/subscription-history-api";
@@ -19,6 +20,7 @@ export default function FirstYearOfferClaim() {
   const [preview, setPreview] = useState<FirstYearOfferPreview | null>(null);
   const [loading, setLoading] = useState(true);
   const [retryCount, setRetryCount] = useState(0);
+  const [storageError, setStorageError] = useState(false);
 
   useEffect(() => {
     if (!token) {
@@ -31,7 +33,11 @@ export default function FirstYearOfferClaim() {
       .then((result) => {
         if (cancelled) return;
         setPreview(result);
-        if (!result.eligible && result.reason !== "unavailable") {
+        if (
+          !result.eligible &&
+          result.reason !== "unavailable" &&
+          getFirstYearOfferToken() === token
+        ) {
           clearFirstYearOfferToken();
         }
       })
@@ -45,7 +51,11 @@ export default function FirstYearOfferClaim() {
 
   const startCheckout = () => {
     if (!token || !preview?.eligible) return;
-    storeFirstYearOfferToken(token);
+    if (!storeFirstYearOfferToken(token)) {
+      setStorageError(true);
+      return;
+    }
+    setStorageError(false);
     if (!getSessionToken()) {
       navigate(
         buildSignInUrl({
@@ -132,6 +142,12 @@ export default function FirstYearOfferClaim() {
               <p className="mb-8 text-[13px] text-[#627086]">
                 You will not be charged until the trial ends.
               </p>
+              {storageError ? (
+                <p className="mb-4 text-[13px] text-[#d14343]">
+                  This browser blocked saving the offer. Allow site data for
+                  KeenVPN, then try again.
+                </p>
+              ) : null}
               <button
                 type="button"
                 onClick={startCheckout}

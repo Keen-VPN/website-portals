@@ -613,7 +613,7 @@ const Subscribe = () => {
       const cancelUrl = `${window.location.origin}/pricing`;
 
       const offerToken = getFirstYearOfferToken() ?? undefined;
-      let result = await createCheckoutSession(
+      const result = await createCheckoutSession(
         sessionToken,
         planId,
         successUrl,
@@ -627,11 +627,9 @@ const Subscribe = () => {
         /offer/i.test(result.error || "")
       ) {
         clearFirstYearOfferToken();
-        result = await createCheckoutSession(
-          sessionToken,
-          planId,
-          successUrl,
-          cancelUrl,
+        throw new Error(
+          result.error ||
+            "This offer could not be applied. Subscribe again to continue at the regular price.",
         );
       }
 
