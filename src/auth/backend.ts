@@ -2961,22 +2961,18 @@ function checkoutErrorDetails(data: {
   error?: unknown;
   message?: unknown;
 }): { message: string; code?: string } {
-  if (typeof data.error === "string" && data.error.trim()) {
-    return { message: data.error };
-  }
-  if (data.error && typeof data.error === "object") {
-    const body = data.error as { code?: unknown; message?: unknown };
-    const message =
-      typeof body.message === "string" && body.message.trim()
-        ? body.message
-        : "Failed to create checkout session";
-    const code = typeof body.code === "string" ? body.code : undefined;
-    return { message, code };
-  }
-  if (typeof data.message === "string" && data.message.trim()) {
-    return { message: data.message };
-  }
-  return { message: "Failed to create checkout session" };
+  const body =
+    data.error && typeof data.error === "object"
+      ? (data.error as { code?: unknown })
+      : undefined;
+  const code = typeof body?.code === "string" ? body.code : undefined;
+  return {
+    message: extractBackendErrorMessage(
+      data,
+      "Failed to create checkout session",
+    ),
+    code,
+  };
 }
 
 /**
