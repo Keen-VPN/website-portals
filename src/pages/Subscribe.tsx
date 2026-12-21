@@ -126,8 +126,7 @@ const matchesRequestedPlan = (plan: ApiPlan, requestedPlanId: string) => {
   if (plan.id === requestedPlanId) return true;
   if (
     requestedPlanId === "premium_annual" ||
-    requestedPlanId === "premium_yearly" ||
-    requestedPlanId === "individual-annual"
+    requestedPlanId === "premium_yearly"
   ) {
     return isAnnualPlan(plan) && plan.id.toLowerCase().includes("premium");
   }
@@ -614,7 +613,7 @@ const Subscribe = () => {
       const cancelUrl = `${window.location.origin}/pricing`;
 
       const offerToken = getFirstYearOfferToken() ?? undefined;
-      const result = await createCheckoutSession(
+      let result = await createCheckoutSession(
         sessionToken,
         planId,
         successUrl,
@@ -622,8 +621,18 @@ const Subscribe = () => {
         undefined,
         offerToken,
       );
-      if (result.success && offerToken) {
+      if (
+        !result.success &&
+        offerToken &&
+        /offer/i.test(result.error || "")
+      ) {
         clearFirstYearOfferToken();
+        result = await createCheckoutSession(
+          sessionToken,
+          planId,
+          successUrl,
+          cancelUrl,
+        );
       }
 
       if (!result.success) {

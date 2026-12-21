@@ -2607,7 +2607,7 @@ export async function recordSubscriptionProductEvent(
   }
 }
 
-export type FirstYearOfferPreview = {
+export interface FirstYearOfferPreview {
   eligible: boolean;
   reason?: string;
   annualPrice: number;
@@ -2621,7 +2621,7 @@ export type FirstYearOfferPreview = {
   currency: string;
   trialEndsAt: string | null;
   switchesToAnnual: boolean;
-};
+}
 
 export async function previewCancelFirstYearOffer(
   sessionToken: string,
@@ -2653,7 +2653,7 @@ export async function acceptCancelFirstYearOffer(
       message?: string;
       error?: string;
     };
-    if (!response.ok) {
+    if (!response.ok || data.success === false) {
       return {
         success: false,
         error: extractBackendErrorMessage(data, "Could not apply this offer"),
@@ -2688,27 +2688,27 @@ export async function declineCancelFirstYearOffer(
 export async function previewFirstYearOfferClaim(
   token: string,
 ): Promise<FirstYearOfferPreview> {
-  const unavailable: FirstYearOfferPreview = {
+  const unavailable = (reason: string): FirstYearOfferPreview => ({
     eligible: false,
-    reason: "invalid_token",
-    annualPrice: 79.99,
-    discountedAnnualPrice: 40,
-    monthlyPrice: 9.99,
-    discountedMonthlyPrice: 5,
-    renewalPrice: 79.99,
+    reason,
+    annualPrice: 0,
+    discountedAnnualPrice: 0,
+    renewalPrice: 0,
     currency: "USD",
     trialEndsAt: null,
     switchesToAnnual: false,
-  };
+  });
   try {
     const response = await fetch(
       `${BACKEND_URL}/first-year-offer/claim-preview?token=${encodeURIComponent(token)}`,
     );
     const data = (await response.json().catch(() => ({}))) as FirstYearOfferPreview;
-    if (!response.ok) return unavailable;
+    if (!response.ok) {
+      return unavailable(response.status >= 500 ? "unavailable" : "invalid_token");
+    }
     return data;
   } catch {
-    return unavailable;
+    return unavailable("unavailable");
   }
 }
 

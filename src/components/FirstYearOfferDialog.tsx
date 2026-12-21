@@ -9,6 +9,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Gift, Loader2, X } from "lucide-react";
 import type { FirstYearOfferPreview } from "@/auth/backend";
+import { firstYearOfferCancelAmounts } from "@/auth/first-year-offer";
+import { formatCurrency } from "@/lib/subscription-history-api";
 
 interface FirstYearOfferDialogProps {
   open: boolean;
@@ -30,11 +32,16 @@ export function FirstYearOfferDialog({
   onOpenChange,
 }: FirstYearOfferDialogProps) {
   const busy = accepting || declining;
-  const monthly = preview?.billingPeriod === "month";
-  const price = preview?.price ?? (monthly ? preview?.monthlyPrice ?? 9.99 : preview?.annualPrice ?? 79.99);
-  const discounted =
-    preview?.discountedPrice ??
-    (monthly ? preview?.discountedMonthlyPrice ?? 5 : preview?.discountedAnnualPrice ?? 40);
+  const amounts = preview ? firstYearOfferCancelAmounts(preview) : null;
+  const currency = preview?.currency || "USD";
+  const monthly = amounts?.monthly ?? false;
+  const unit = monthly ? "/month" : "/year";
+  const priceLabel = amounts
+    ? `${formatCurrency(amounts.price, currency)}${unit}`
+    : "";
+  const discountedLabel = amounts
+    ? `${formatCurrency(amounts.discounted, currency)}${unit}`
+    : "";
   const trialEnds = preview?.trialEndsAt
     ? new Date(preview.trialEndsAt).toLocaleDateString()
     : null;
@@ -63,19 +70,21 @@ export function FirstYearOfferDialog({
           </AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-2 text-left text-[14px] leading-relaxed text-[#43516a]">
-              <p>
-                Keep your free trial and get 50% off your first year. After the
-                trial, you pay{" "}
-                <strong className="font-semibold text-[#0f2040]">
-                  ${discounted.toFixed(2)}
-                  {monthly ? "/month" : ""}
-                </strong>{" "}
-                instead of ${price.toFixed(2)}
-                {monthly ? "/month" : ""}.{" "}
-                {monthly
-                  ? `After 12 months, billing returns to $${price.toFixed(2)}/month.`
-                  : `The following year renews at $${price.toFixed(2)}.`}
-              </p>
+              {amounts ? (
+                <p>
+                  Keep your free trial and get 50% off your first year. After the
+                  trial, you pay{" "}
+                  <strong className="font-semibold text-[#0f2040]">
+                    {discountedLabel}
+                  </strong>{" "}
+                  instead of {priceLabel}.{" "}
+                  {monthly
+                    ? `After 12 months, billing returns to ${priceLabel}.`
+                    : `The following year renews at ${priceLabel}.`}
+                </p>
+              ) : (
+                <p>This offer is unavailable right now. Please try again.</p>
+              )}
               {trialEnds ? (
                 <p>Your trial stays active until {trialEnds}. You will not be charged today.</p>
               ) : (
@@ -103,7 +112,7 @@ export function FirstYearOfferDialog({
           </Button>
           <Button
             type="button"
-            disabled={busy}
+            disabled={busy || !amounts}
             onClick={onAccept}
             className="h-9 rounded-[8px] bg-[#159653] text-[13px] font-semibold text-white hover:bg-[#159653]/90"
           >

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -19,15 +18,7 @@ import {
 } from "@/lib/subscription-cta";
 import { formatSubscriptionEndDate } from "@/lib/format-subscription-date";
 import { FirstYearOfferDialog } from "@/components/FirstYearOfferDialog";
-import { getSessionToken } from "@/auth";
-import {
-  acceptCancelFirstYearOffer,
-  declineCancelFirstYearOffer,
-  previewCancelFirstYearOffer,
-  type FirstYearOfferPreview,
-} from "@/auth/backend";
-import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/contexts/AuthContext";
+import { useFirstYearCancelOffer } from "@/hooks/use-first-year-cancel-offer";
 
 interface SubscriptionAutoRenewSwitchProps {
   subscription: SubscriptionData;
@@ -44,16 +35,6 @@ export function SubscriptionAutoRenewSwitch({
   onCancel,
   onManageBilling,
 }: SubscriptionAutoRenewSwitchProps) {
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [offerOpen, setOfferOpen] = useState(false);
-  const [offerPreview, setOfferPreview] = useState<FirstYearOfferPreview | null>(
-    null,
-  );
-  const [offerLoading, setOfferLoading] = useState(false);
-  const [acceptingOffer, setAcceptingOffer] = useState(false);
-  const [decliningOffer, setDecliningOffer] = useState(false);
-  const { toast } = useToast();
-  const { refreshSubscription } = useAuth();
   const autoRenewOn = !subscription.cancelAtPeriodEnd;
   const canTurnOff = canCancelStripeOnWebsite(subscription);
   const canShowSwitch =
@@ -61,6 +42,20 @@ export function SubscriptionAutoRenewSwitch({
     subscription.canManageBilling === true &&
     hasManageableSubscription(subscription);
   const endLabel = formatSubscriptionEndDate(subscription.endDate);
+  const {
+    confirmOpen,
+    setConfirmOpen,
+    offerOpen,
+    setOfferOpen,
+    offerPreview,
+    offerLoading,
+    acceptingOffer,
+    decliningOffer,
+    openCancelFlow,
+    handleConfirmCancel,
+    handleAcceptOffer,
+    handleDeclineOffer,
+  } = useFirstYearCancelOffer({ enabled: true, onCancel });
 
   if (!canShowSwitch) {
     return null;
@@ -75,65 +70,6 @@ export function SubscriptionAutoRenewSwitch({
     }
     if (autoRenewOn && canTurnOff) {
       void openCancelFlow();
-    }
-  };
-
-  const openCancelFlow = async () => {
-    const token = getSessionToken();
-    if (token) {
-      setOfferLoading(true);
-      const preview = await previewCancelFirstYearOffer(token);
-      setOfferLoading(false);
-      if (preview?.eligible) {
-        setOfferPreview(preview);
-        setOfferOpen(true);
-        return;
-      }
-    }
-    setConfirmOpen(true);
-  };
-
-  const handleConfirmCancel = async () => {
-    const result = await Promise.resolve(onCancel());
-    if (result !== false) {
-      setConfirmOpen(false);
-    }
-  };
-
-  const handleAcceptOffer = async () => {
-    const token = getSessionToken();
-    if (!token) return;
-    setAcceptingOffer(true);
-    const result = await acceptCancelFirstYearOffer(token);
-    setAcceptingOffer(false);
-    if (!result.success) {
-      toast({
-        title: "Offer unavailable",
-        description: result.error || "Please try again.",
-        variant: "destructive",
-      });
-      return;
-    }
-    setOfferOpen(false);
-    await refreshSubscription();
-    toast({
-      title: "50% off saved",
-      description:
-        result.message ||
-        "Your free trial stays active, and you will not be charged today.",
-    });
-  };
-
-  const handleDeclineOffer = async () => {
-    const token = getSessionToken();
-    setDecliningOffer(true);
-    if (token) {
-      await declineCancelFirstYearOffer(token);
-    }
-    const result = await Promise.resolve(onCancel());
-    setDecliningOffer(false);
-    if (result !== false) {
-      setOfferOpen(false);
     }
   };
 
