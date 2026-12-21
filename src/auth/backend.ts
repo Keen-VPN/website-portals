@@ -2944,13 +2944,40 @@ export async function reactivateRetentionWinbackOffer(
 /** Sentinel error code when checkout fails due to expired/invalid session (e.g. 401). */
 export const CHECKOUT_ERROR_SESSION_EXPIRED = "SESSION_EXPIRED" as const;
 
+/** Backend `error.code` when a first-year offer token is rejected. */
+export const CHECKOUT_ERROR_OFFER_INVALID = "OFFER_INVALID" as const;
+
 export type CreateCheckoutResult =
   | { success: true; url: string }
   | {
       success: false;
       error: string;
-      errorCode?: typeof CHECKOUT_ERROR_SESSION_EXPIRED;
+      errorCode?:
+        | typeof CHECKOUT_ERROR_SESSION_EXPIRED
+        | typeof CHECKOUT_ERROR_OFFER_INVALID;
     };
+
+function checkoutErrorDetails(data: {
+  error?: unknown;
+  message?: unknown;
+}): { message: string; code?: string } {
+  if (typeof data.error === "string" && data.error.trim()) {
+    return { message: data.error };
+  }
+  if (data.error && typeof data.error === "object") {
+    const body = data.error as { code?: unknown; message?: unknown };
+    const message =
+      typeof body.message === "string" && body.message.trim()
+        ? body.message
+        : "Failed to create checkout session";
+    const code = typeof body.code === "string" ? body.code : undefined;
+    return { message, code };
+  }
+  if (typeof data.message === "string" && data.message.trim()) {
+    return { message: data.message };
+  }
+  return { message: "Failed to create checkout session" };
+}
 
 /**
  * Create Stripe checkout session.
@@ -2984,25 +3011,32 @@ export async function createCheckoutSession(
     const data = (await response.json().catch(() => ({}))) as {
       success?: boolean;
       url?: string;
-      error?: string;
+      error?: unknown;
+      message?: unknown;
     };
 
     if (!response.ok) {
-      const errorMessage = data?.error || "Failed to create checkout session";
+      const details = checkoutErrorDetails(data);
       const isUnauthorized = response.status === 401;
+      const offerInvalid = details.code === CHECKOUT_ERROR_OFFER_INVALID;
       return {
         success: false,
-        error: errorMessage,
+        error: details.message,
         ...(isUnauthorized && { errorCode: CHECKOUT_ERROR_SESSION_EXPIRED }),
+        ...(!isUnauthorized &&
+          offerInvalid && { errorCode: CHECKOUT_ERROR_OFFER_INVALID }),
       };
     }
 
     if (data?.success && data?.url) {
       return { success: true, url: data.url };
     }
+    if (data?.error || data?.message) {
+      return { success: false, error: checkoutErrorDetails(data).message };
+    }
     return {
       success: false,
-      error: data?.error || "No checkout URL received",
+      error: "No checkout URL received",
     };
   } catch (error) {
     return {
