@@ -909,17 +909,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let cancelled = false;
     let retryTimer: number | undefined;
     let attempt = 0;
+    const maxAttempts = 4;
     signupSourceCheckedRef.current = true;
 
+    const finishWithoutPrompt = () => {
+      // Signup source already fails open when status cannot be loaded.
+      // After bounded retries, release the trial offer instead of polling forever.
+      setSignupSourceCheckComplete(true);
+    };
+
     const scheduleRetry = () => {
-      const delay = Math.min(1000 * 2 ** attempt, 8000);
-      attempt += 1;
+      if (attempt >= maxAttempts) {
+        finishWithoutPrompt();
+        return;
+      }
+      const delay = Math.min(1000 * 2 ** (attempt - 1), 4000);
       retryTimer = window.setTimeout(() => {
         void checkSignupSource();
       }, delay);
     };
 
     const checkSignupSource = async () => {
+      attempt += 1;
       try {
         const response = await getSignupSourceStatus(token);
         if (cancelled) {
