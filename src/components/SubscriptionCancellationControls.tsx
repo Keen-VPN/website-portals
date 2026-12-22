@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -8,7 +7,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { AlertTriangle, Loader2, XCircle } from "lucide-react";
 import { AppleIapSubscriptionsCta } from "@/components/AppleIapSubscriptionsCta";
@@ -20,6 +18,8 @@ import {
   isStripeSubscription,
 } from "@/lib/subscription-cta";
 import { formatSubscriptionEndDate } from "@/lib/format-subscription-date";
+import { FirstYearOfferDialog } from "@/components/FirstYearOfferDialog";
+import { useFirstYearCancelOffer } from "@/hooks/use-first-year-cancel-offer";
 
 interface SubscriptionCancellationControlsProps {
   subscription: SubscriptionData;
@@ -44,19 +44,25 @@ export function SubscriptionCancellationControls({
   showManageBilling = true,
   showCancelButton = true,
 }: SubscriptionCancellationControlsProps) {
-  const [confirmOpen, setConfirmOpen] = useState(false);
   const isStripe = isStripeSubscription(subscription);
   const canCancelStripe = canCancelStripeOnWebsite(subscription);
   const isApple = subscription.subscriptionType === "apple_iap";
   const manageable = hasManageableSubscription(subscription);
   const endLabel = formatSubscriptionEndDate(subscription.endDate);
-
-  const handleConfirmCancel = async () => {
-    const result = await Promise.resolve(onCancel());
-    if (result !== false) {
-      setConfirmOpen(false);
-    }
-  };
+  const {
+    confirmOpen,
+    setConfirmOpen,
+    offerOpen,
+    setOfferOpen,
+    offerPreview,
+    offerLoading,
+    acceptingOffer,
+    decliningOffer,
+    openCancelFlow,
+    handleConfirmCancel,
+    handleAcceptOffer,
+    handleDeclineOffer,
+  } = useFirstYearCancelOffer({ enabled: isStripe, onCancel });
 
   const autoRenewalOffNotice = (
     <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-4 dark:border-yellow-900/50 dark:bg-yellow-950/30">
@@ -159,15 +165,29 @@ export function SubscriptionCancellationControls({
             }
           }}
         >
-          <AlertDialogTrigger asChild>
-            <Button
-              variant="destructive"
-              className="w-full rounded-[8px] bg-[#d14343] text-white hover:bg-[#d14343]/90"
-            >
+          <Button
+            variant="destructive"
+            aria-haspopup="dialog"
+            className="w-full rounded-[8px] bg-[#d14343] text-white hover:bg-[#d14343]/90"
+            disabled={offerLoading}
+            onClick={() => void openCancelFlow()}
+          >
+            {offerLoading ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
               <XCircle className="mr-2 h-4 w-4" />
-              Turn off auto-renewal
-            </Button>
-          </AlertDialogTrigger>
+            )}
+            Turn off auto-renewal
+          </Button>
+          <FirstYearOfferDialog
+            open={offerOpen}
+            preview={offerPreview}
+            accepting={acceptingOffer}
+            declining={decliningOffer || cancelling}
+            onAccept={() => void handleAcceptOffer()}
+            onDecline={() => void handleDeclineOffer()}
+            onOpenChange={setOfferOpen}
+          />
           {/* Branded light surface — matches dashboard / new marketing UI */}
           <AlertDialogContent className="dashboard-surface gap-5 border-[#e3e8f0] bg-white p-6 text-[#0f2040] shadow-[0px_16px_40px_rgba(15,32,64,0.16)] sm:rounded-[16px]">
             <AlertDialogHeader>

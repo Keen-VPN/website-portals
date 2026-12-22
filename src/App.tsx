@@ -37,6 +37,7 @@ const ReferralLanding = lazy(() => import("./pages/ReferralLanding"));
 const PromotionalTrialLanding = lazy(
   () => import("./pages/PromotionalTrialLanding"),
 );
+const FirstYearOfferClaim = lazy(() => import("./pages/FirstYearOfferClaim"));
 const Friends = lazy(() => import("./pages/Friends"));
 const FriendsAccept = lazy(() => import("./pages/FriendsAccept"));
 const FriendsJoin = lazy(() => import("./pages/FriendsJoin"));
@@ -298,6 +299,7 @@ const App = () => (
                 path="/promo/:code"
                 element={<PromotionalTrialLanding />}
               />
+              <Route path="/offer/first-year" element={<FirstYearOfferClaim />} />
               <Route
                 path="/friends"
                 element={

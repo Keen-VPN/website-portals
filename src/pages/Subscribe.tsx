@@ -29,8 +29,13 @@ import {
   getSessionToken,
   recordSignupStarted,
   recordTrialCtaEvent,
+  CHECKOUT_ERROR_OFFER_INVALID,
   CHECKOUT_ERROR_SESSION_EXPIRED,
 } from "@/auth/backend";
+import {
+  clearFirstYearOfferToken,
+  getFirstYearOfferToken,
+} from "@/auth/first-year-offer";
 import { queuePostHogSignupMethodSelected } from "@/lib/posthog-analytics";
 import {
   canStartFreeTrial,
@@ -507,7 +512,11 @@ const Subscribe = () => {
                 purchasablePlans.some((plan) => getPlanTier(plan) === tier),
               ) ?? "premium");
 
-          applyTierSelection(initialTier, purchasablePlans, planIdParam);
+          applyTierSelection(
+            initialTier,
+            purchasablePlans,
+            planIdParam,
+          );
         } else {
           console.error("Failed to load plan:", response.error);
           if (planIdParam) {
@@ -604,18 +613,30 @@ const Subscribe = () => {
         : `${window.location.origin}/dashboard?session_id={CHECKOUT_SESSION_ID}${aswebSuffix}`;
       const cancelUrl = `${window.location.origin}/pricing`;
 
+      const offerToken = getFirstYearOfferToken() ?? undefined;
       const result = await createCheckoutSession(
         sessionToken,
         planId,
         successUrl,
         cancelUrl,
+        undefined,
+        offerToken,
       );
-
       if (!result.success) {
         if (result.errorCode === CHECKOUT_ERROR_SESSION_EXPIRED) {
           await handleSessionExpiredAndLogout();
           setCheckoutLoading(false);
           return;
+        }
+        if (
+          offerToken &&
+          (result.errorCode === CHECKOUT_ERROR_OFFER_INVALID ||
+            /offer/i.test(result.error))
+        ) {
+          clearFirstYearOfferToken();
+          throw new Error(
+            "This offer could not be applied. Subscribe again to continue at the regular price.",
+          );
         }
         throw new Error(result.error || "Failed to create checkout session");
       }

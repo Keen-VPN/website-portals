@@ -2607,6 +2607,111 @@ export async function recordSubscriptionProductEvent(
   }
 }
 
+export interface FirstYearOfferPreview {
+  eligible: boolean;
+  reason?: string;
+  annualPrice: number;
+  discountedAnnualPrice: number;
+  monthlyPrice?: number;
+  discountedMonthlyPrice?: number;
+  price?: number;
+  discountedPrice?: number;
+  renewalPrice: number;
+  billingPeriod?: "month" | "year" | null;
+  currency: string;
+  trialEndsAt: string | null;
+  switchesToAnnual: boolean;
+}
+
+export async function previewCancelFirstYearOffer(
+  sessionToken: string,
+): Promise<FirstYearOfferPreview | null> {
+  try {
+    const response = await fetch(`${BACKEND_URL}/first-year-offer/cancel-preview`, {
+      headers: { Authorization: `Bearer ${sessionToken}` },
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as FirstYearOfferPreview;
+  } catch {
+    return null;
+  }
+}
+
+export async function acceptCancelFirstYearOffer(
+  sessionToken: string,
+): Promise<{ success: boolean; message?: string; error?: string }> {
+  try {
+    const response = await fetch(`${BACKEND_URL}/first-year-offer/cancel-accept`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${sessionToken}`,
+      },
+    });
+    const data = (await response.json().catch(() => ({}))) as {
+      success?: boolean;
+      message?: string;
+      error?: string;
+    };
+    if (!response.ok || data.success === false) {
+      return {
+        success: false,
+        error: extractBackendErrorMessage(data, "Could not apply this offer"),
+      };
+    }
+    return { success: true, message: data.message };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Could not apply this offer",
+    };
+  }
+}
+
+export async function declineCancelFirstYearOffer(
+  sessionToken: string,
+): Promise<{ success: boolean }> {
+  try {
+    const response = await fetch(`${BACKEND_URL}/first-year-offer/cancel-decline`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${sessionToken}`,
+      },
+    });
+    return { success: response.ok };
+  } catch {
+    return { success: false };
+  }
+}
+
+export async function previewFirstYearOfferClaim(
+  token: string,
+): Promise<FirstYearOfferPreview> {
+  const unavailable = (reason: string): FirstYearOfferPreview => ({
+    eligible: false,
+    reason,
+    annualPrice: 0,
+    discountedAnnualPrice: 0,
+    renewalPrice: 0,
+    currency: "USD",
+    trialEndsAt: null,
+    switchesToAnnual: false,
+  });
+  try {
+    const response = await fetch(
+      `${BACKEND_URL}/first-year-offer/claim-preview?token=${encodeURIComponent(token)}`,
+    );
+    const data = (await response.json().catch(() => ({}))) as FirstYearOfferPreview;
+    if (!response.ok) {
+      return unavailable(response.status >= 500 ? "unavailable" : "invalid_token");
+    }
+    return data;
+  } catch {
+    return unavailable("unavailable");
+  }
+}
+
 export async function cancelSubscription(
   sessionToken: string,
 ): Promise<{ success: boolean; error?: string }> {
@@ -2839,13 +2944,36 @@ export async function reactivateRetentionWinbackOffer(
 /** Sentinel error code when checkout fails due to expired/invalid session (e.g. 401). */
 export const CHECKOUT_ERROR_SESSION_EXPIRED = "SESSION_EXPIRED" as const;
 
+/** Backend `error.code` when a first-year offer token is rejected. */
+export const CHECKOUT_ERROR_OFFER_INVALID = "OFFER_INVALID" as const;
+
 export type CreateCheckoutResult =
   | { success: true; url: string }
   | {
       success: false;
       error: string;
-      errorCode?: typeof CHECKOUT_ERROR_SESSION_EXPIRED;
+      errorCode?:
+        | typeof CHECKOUT_ERROR_SESSION_EXPIRED
+        | typeof CHECKOUT_ERROR_OFFER_INVALID;
     };
+
+function checkoutErrorDetails(data: {
+  error?: unknown;
+  message?: unknown;
+}): { message: string; code?: string } {
+  const body =
+    data.error && typeof data.error === "object"
+      ? (data.error as { code?: unknown })
+      : undefined;
+  const code = typeof body?.code === "string" ? body.code : undefined;
+  return {
+    message: extractBackendErrorMessage(
+      data,
+      "Failed to create checkout session",
+    ),
+    code,
+  };
+}
 
 /**
  * Create Stripe checkout session.
@@ -2858,6 +2986,7 @@ export async function createCheckoutSession(
   successUrl?: string,
   cancelUrl?: string,
   seatCount?: number,
+  offerToken?: string,
 ): Promise<CreateCheckoutResult> {
   try {
     const response = await fetch(`${BACKEND_URL}/payment/stripe/checkout`, {
@@ -2871,31 +3000,39 @@ export async function createCheckoutSession(
         successUrl,
         cancelUrl,
         ...(seatCount !== undefined ? { seatCount } : {}),
+        ...(offerToken ? { offerToken } : {}),
       }),
     });
 
     const data = (await response.json().catch(() => ({}))) as {
       success?: boolean;
       url?: string;
-      error?: string;
+      error?: unknown;
+      message?: unknown;
     };
 
     if (!response.ok) {
-      const errorMessage = data?.error || "Failed to create checkout session";
+      const details = checkoutErrorDetails(data);
       const isUnauthorized = response.status === 401;
+      const offerInvalid = details.code === CHECKOUT_ERROR_OFFER_INVALID;
       return {
         success: false,
-        error: errorMessage,
+        error: details.message,
         ...(isUnauthorized && { errorCode: CHECKOUT_ERROR_SESSION_EXPIRED }),
+        ...(!isUnauthorized &&
+          offerInvalid && { errorCode: CHECKOUT_ERROR_OFFER_INVALID }),
       };
     }
 
     if (data?.success && data?.url) {
       return { success: true, url: data.url };
     }
+    if (data?.error || data?.message) {
+      return { success: false, error: checkoutErrorDetails(data).message };
+    }
     return {
       success: false,
-      error: data?.error || "No checkout URL received",
+      error: "No checkout URL received",
     };
   } catch (error) {
     return {
