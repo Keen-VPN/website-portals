@@ -8,6 +8,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useDashboardDialogFocus } from "@/hooks/use-dashboard-dialog-focus";
 import {
   readFeedbackImage,
   screenshotName,
@@ -16,8 +17,6 @@ import {
 } from "@/lib/ceo-feedback";
 
 const MAX_CHARACTERS = 1000;
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export default function CeoFeedbackDialog() {
   const { user } = useAuth();
@@ -118,57 +117,15 @@ export default function CeoFeedbackDialog() {
 
   closeRef.current = close;
 
-  useEffect(() => {
-    if (!open) return;
-
-    const focusInitial = () => {
-      const root = dialogRef.current;
-      if (!root) return;
-      const preferred =
-        root.querySelector<HTMLElement>("textarea:not([disabled])") ??
-        root.querySelector<HTMLElement>("button:not([disabled])") ??
-        root;
-      preferred.focus();
-    };
-    const focusTimer = window.setTimeout(focusInitial, 0);
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeRef.current();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const root = dialogRef.current;
-      if (!root) return;
-      const focusables = Array.from(
-        root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter((el) => !el.hasAttribute("disabled") && el.tabIndex !== -1);
-      if (focusables.length === 0) {
-        event.preventDefault();
-        root.focus();
-        return;
-      }
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement;
-      if (event.shiftKey) {
-        if (active === first || active === root || !root.contains(active)) {
-          event.preventDefault();
-          last.focus();
-        }
-      } else if (active === last || !root.contains(active)) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.clearTimeout(focusTimer);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, sent]);
+  useDashboardDialogFocus({
+    open,
+    dialogRef,
+    onClose: () => closeRef.current(),
+    focusKey: sent,
+    lockScroll: false,
+    restoreFocus: false,
+    initialFocus: "textarea",
+  });
 
   useEffect(() => {
     if (skipLaunchFocus.current) {

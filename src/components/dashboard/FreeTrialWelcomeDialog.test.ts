@@ -100,6 +100,22 @@ describe("FreeTrialWelcomeDialog", () => {
     view.unmount();
   });
 
+  it("stays closed while entitlements are loading or failed", () => {
+    authState.entitlementsStatus = "loading";
+    const loading = renderDialog();
+    expect(loading.container.textContent).not.toContain(
+      "Unlock the full KeenVPN experience",
+    );
+    loading.unmount();
+
+    authState.entitlementsStatus = "error";
+    const failed = renderDialog();
+    expect(failed.container.textContent).not.toContain(
+      "Unlock the full KeenVPN experience",
+    );
+    failed.unmount();
+  });
+
   it("sends Start free trial to the subscription plans tab", () => {
     const view = renderDialog();
     const start = Array.from(view.container.querySelectorAll("button")).find(

@@ -2,14 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Check, Shield, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useDashboardDialogFocus } from "@/hooks/use-dashboard-dialog-focus";
 import {
   canStartFreeTrial,
   subscriptionEntitlementsReady,
 } from "@/lib/subscription-cta";
 
 const DISMISS_PREFIX = "keenvpn.free-trial-welcome.";
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 function dismissKey(userId: string): string {
   return `${DISMISS_PREFIX}${userId}`;
@@ -43,8 +42,6 @@ export default function FreeTrialWelcomeDialog() {
     useAuth();
   const [open, setOpen] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<() => void>(() => undefined);
-  const lastFocusedRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (
@@ -68,66 +65,11 @@ export default function FreeTrialWelcomeDialog() {
     setOpen(false);
   }, [keenUserId]);
 
-  closeRef.current = close;
-
-  useEffect(() => {
-    if (!open) {
-      lastFocusedRef.current?.focus();
-      lastFocusedRef.current = null;
-      return;
-    }
-
-    lastFocusedRef.current = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const focusInitial = () => {
-      const root = dialogRef.current;
-      if (!root) return;
-      const preferred =
-        root.querySelector<HTMLElement>("button:not([disabled])") ?? root;
-      preferred.focus();
-    };
-    const focusTimer = window.setTimeout(focusInitial, 0);
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeRef.current();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const root = dialogRef.current;
-      if (!root) return;
-      const focusables = Array.from(
-        root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter((el) => !el.hasAttribute("disabled") && el.tabIndex !== -1);
-      if (focusables.length === 0) {
-        event.preventDefault();
-        root.focus();
-        return;
-      }
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement;
-      if (event.shiftKey) {
-        if (active === first || active === root || !root.contains(active)) {
-          event.preventDefault();
-          last.focus();
-        }
-      } else if (active === last || !root.contains(active)) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.clearTimeout(focusTimer);
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  useDashboardDialogFocus({
+    open,
+    dialogRef,
+    onClose: close,
+  });
 
   const startTrial = () => {
     close();
@@ -150,7 +92,7 @@ export default function FreeTrialWelcomeDialog() {
         aria-modal="true"
         aria-labelledby="free-trial-welcome-title"
         tabIndex={-1}
-        className="relative max-h-[min(100dvh-1.5rem,720px)] w-full max-w-[420px] overflow-y-auto overscroll-contain rounded-[22px] bg-white px-5 pb-5 pt-7 shadow-[0_24px_60px_rgba(15,32,64,0.2)] outline-none sm:px-8 sm:pb-6 sm:pt-8"
+        className="relative max-h-[min(calc(100dvh_-_1.5rem),720px)] w-full max-w-[420px] overflow-y-auto overscroll-contain rounded-[22px] bg-white px-5 pb-5 pt-7 shadow-[0_24px_60px_rgba(15,32,64,0.2)] outline-none sm:px-8 sm:pb-6 sm:pt-8"
       >
         <button
           type="button"
