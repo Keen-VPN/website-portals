@@ -53,6 +53,8 @@ import {
 import { useAnnualUpgrade } from '@/hooks/use-annual-upgrade';
 import { useTwoYearPlanChange } from '@/hooks/use-plan-change';
 import {
+  canStartFreeTrial,
+  getDashboardPlanCardLabel,
   canSwitchStripeToTwoYear,
   canUpgradeStripeToAnnual,
   canUpgradeToBusinessPlan,
@@ -559,7 +561,7 @@ function PlansTab() {
     null,
   );
   const { toast } = useToast();
-  const { logout, subscription } = useAuth();
+  const { logout, subscription, trial, user } = useAuth();
   const navigate = useNavigate();
   const {
     openBillingPortal,
@@ -914,6 +916,7 @@ function PlansTab() {
           }
 
           const isCurrentPlan = isCurrentCatalogPlan(plan, subscription);
+          const offerFreeTrial = canStartFreeTrial(user, subscription, trial);
           // One-click term CTAs only apply when the card matches the owner's tier
           // (Individual cards for Individual, Family cards for Family).
           // Business cards have their own upgrade path.
@@ -1144,10 +1147,13 @@ function PlansTab() {
                   familyUpgradeLoading ||
                   businessUpgradeLoading) ? (
                   <Loader2 className="mx-auto h-4 w-4 animate-spin" />
-                ) : isCurrentPlan ? (
-                  canOpenStripePortal ? 'Manage billing' : 'Current plan'
                 ) : (
-                  cta
+                  getDashboardPlanCardLabel({
+                    isCurrentPlan,
+                    canOpenStripePortal,
+                    offerFreeTrial,
+                    cta,
+                  })
                 )}
               </button>
 

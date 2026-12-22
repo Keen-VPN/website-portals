@@ -2,8 +2,12 @@ import type { SubscriptionData, TrialData } from "@/auth/types";
 import { isApplePlatform } from "@/lib/device-detection";
 
 export const START_FREE_TRIAL_NOW_LABEL = "Start Free Trial Now";
+export const START_FREE_TRIAL_LABEL = "Start free trial";
 export const SUBSCRIBE_NOW_LABEL = "Subscribe Now";
 export const MANAGE_SUBSCRIPTION_LABEL = "Manage Subscription";
+export const MANAGE_BILLING_LABEL = "Manage Billing";
+export const UPGRADE_PLAN_LABEL = "Upgrade plan";
+export const UPGRADE_PLAN_EXHAUSTED_LABEL = "Upgrade Plan";
 
 const manageableSubscriptionStatuses = new Set([
   "active",
@@ -266,6 +270,37 @@ export function getSubscriptionCtaLabel(
   return canStartFreeTrial(user, subscription, trial)
     ? START_FREE_TRIAL_NOW_LABEL
     : SUBSCRIBE_NOW_LABEL;
+}
+
+/** Navbar plan button beside Download apps. */
+export function getDashboardNavbarPlanLabel(
+  user: unknown,
+  subscription: SubscriptionState,
+  trial: TrialData | null | undefined,
+): string {
+  if (canStartFreeTrial(user, subscription, trial)) {
+    return START_FREE_TRIAL_LABEL;
+  }
+  if (hasManageableSubscription(subscription) || trial?.active) {
+    return UPGRADE_PLAN_LABEL;
+  }
+  return UPGRADE_PLAN_EXHAUSTED_LABEL;
+}
+
+/** Plan-card button on the subscription plans tab. */
+export function getDashboardPlanCardLabel(options: {
+  isCurrentPlan: boolean;
+  canOpenStripePortal: boolean;
+  offerFreeTrial: boolean;
+  cta: string;
+}): string {
+  if (options.isCurrentPlan) {
+    return options.canOpenStripePortal ? MANAGE_BILLING_LABEL : "Current plan";
+  }
+  if (options.offerFreeTrial) {
+    return START_FREE_TRIAL_LABEL;
+  }
+  return options.cta;
 }
 
 export type MembershipPlanTier = "individual" | "family" | "business";

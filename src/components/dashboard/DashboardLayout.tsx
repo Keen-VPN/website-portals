@@ -3,6 +3,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import CeoFeedbackDialog from "./CeoFeedbackDialog";
 import DashboardSidebar from "./DashboardSidebar";
 import DashboardTopBar from "./DashboardTopBar";
+import FreeTrialWelcomeDialog from "./FreeTrialWelcomeDialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
 const PAGE_TITLES: Record<string, string> = {
@@ -82,6 +83,7 @@ export default function DashboardLayout() {
           <Outlet />
         </main>
         <CeoFeedbackDialog />
+        <FreeTrialWelcomeDialog />
       </div>
     </div>
   );
