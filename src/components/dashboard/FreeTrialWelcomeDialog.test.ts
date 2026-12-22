@@ -37,29 +37,33 @@ function renderDialog() {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root: Root = createRoot(container);
-  act(() => {
-    root.render(
-      createElement(
-        MemoryRouter,
-        { initialEntries: ["/dashboard"] },
+  const render = () => {
+    act(() => {
+      root.render(
         createElement(
-          Routes,
-          null,
-          createElement(Route, {
-            path: "*",
-            element: createElement(
-              "div",
-              null,
-              createElement(FreeTrialWelcomeDialog),
-              createElement(LocationProbe),
-            ),
-          }),
+          MemoryRouter,
+          { initialEntries: ["/dashboard"] },
+          createElement(
+            Routes,
+            null,
+            createElement(Route, {
+              path: "*",
+              element: createElement(
+                "div",
+                null,
+                createElement(FreeTrialWelcomeDialog),
+                createElement(LocationProbe),
+              ),
+            }),
+          ),
         ),
-      ),
-    );
-  });
+      );
+    });
+  };
+  render();
   return {
     container,
+    rerender: render,
     unmount: () => {
       act(() => root.unmount());
       container.remove();
@@ -106,6 +110,12 @@ describe("FreeTrialWelcomeDialog", () => {
     authState.accountSetupPending = true;
     const view = renderDialog();
     expect(document.body.textContent).not.toContain(
+      "Unlock the full KeenVPN experience",
+    );
+
+    authState.accountSetupPending = false;
+    view.rerender();
+    expect(document.body.textContent).toContain(
       "Unlock the full KeenVPN experience",
     );
     view.unmount();
