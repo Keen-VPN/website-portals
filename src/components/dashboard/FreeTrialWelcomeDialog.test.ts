@@ -14,6 +14,7 @@ const authState = vi.hoisted(() => ({
     daysRemaining: null,
   } as null | { active: boolean; endsAt: string | null; daysRemaining: number | null },
   loading: false,
+  entitlementsStatus: "ready" as "idle" | "loading" | "ready" | "error",
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({
@@ -73,6 +74,7 @@ describe("FreeTrialWelcomeDialog", () => {
     authState.subscription = null;
     authState.trial = { active: false, endsAt: null, daysRemaining: null };
     authState.loading = false;
+    authState.entitlementsStatus = "ready";
   });
 
   afterEach(() => {
@@ -86,6 +88,15 @@ describe("FreeTrialWelcomeDialog", () => {
     );
     expect(view.container.textContent).toContain("Start free trial");
     expect(view.container.textContent).toContain("Maybe later");
+    view.unmount();
+  });
+
+  it("waits for the backend account id before opening", () => {
+    authState.keenUserId = null;
+    const view = renderDialog();
+    expect(view.container.textContent).not.toContain(
+      "Unlock the full KeenVPN experience",
+    );
     view.unmount();
   });
 
@@ -122,6 +133,26 @@ describe("FreeTrialWelcomeDialog", () => {
       "Unlock the full KeenVPN experience",
     );
     again.unmount();
+
+    authState.keenUserId = "keen_2";
+    const otherAccount = renderDialog();
+    expect(otherAccount.container.textContent).toContain(
+      "Unlock the full KeenVPN experience",
+    );
+    otherAccount.unmount();
+  });
+
+  it("stays closed while a trial is active", () => {
+    authState.trial = {
+      active: true,
+      endsAt: "2026-12-29T00:00:00.000Z",
+      daysRemaining: 7,
+    };
+    const activeTrial = renderDialog();
+    expect(activeTrial.container.textContent).not.toContain(
+      "Unlock the full KeenVPN experience",
+    );
+    activeTrial.unmount();
   });
 
   it("stays closed after the trial is used or a plan is active", () => {

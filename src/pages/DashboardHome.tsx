@@ -17,7 +17,7 @@ import { MembershipTeamPanel } from "@/components/MembershipTeamPanel";
 import { ReceivedMembershipInviteBanner } from "@/components/ReceivedMembershipInviteBanner";
 import { BusinessInviteAutoAcceptedBanner } from "@/components/BusinessInviteAutoAcceptedBanner";
 import {
-  canStartFreeTrial,
+  getNewUserHomeStep1Copy,
   hasManageableSubscription,
   isEndedSubscription,
 } from "@/lib/subscription-cta";
@@ -257,7 +257,7 @@ function SubscribedHome() {
 function NewUserHome() {
   const navigate = useNavigate();
   const { user, subscription, trial } = useAuth();
-  const offerFreeTrial = canStartFreeTrial(user, subscription, trial);
+  const step1 = getNewUserHomeStep1Copy(user, subscription, trial);
 
   return (
     <div className="p-4 sm:p-6 lg:p-7">
@@ -285,18 +285,16 @@ function NewUserHome() {
               <span className="text-[13px] font-bold text-white">1</span>
             </div>
             <h3 className="mb-3 text-[20px] font-bold text-[#071f3f]">
-              {offerFreeTrial ? "Start your free trial" : "Subscribe"}
+              {step1.heading}
             </h3>
             <p className="mb-6 text-[15px] leading-[1.5] text-[#6b7890]">
-              {offerFreeTrial
-                ? "Enjoy secure browsing and explore premium KeenVPN features for free."
-                : "Choose a plan that fits your needs and subscribe to KeenVPN."}
+              {step1.description}
             </p>
             <button
               onClick={() => navigate("/subscription?tab=plans")}
               className="w-full rounded-[7px] bg-[#0f2040] py-3 text-[15px] font-semibold text-white transition-opacity hover:opacity-90"
             >
-              {offerFreeTrial ? "Start free trial" : "View plans"}
+              {step1.button}
             </button>
           </div>
 

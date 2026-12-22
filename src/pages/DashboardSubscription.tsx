@@ -55,6 +55,7 @@ import { useTwoYearPlanChange } from '@/hooks/use-plan-change';
 import {
   canStartFreeTrial,
   getDashboardPlanCardLabel,
+  subscriptionEntitlementsReady,
   canSwitchStripeToTwoYear,
   canUpgradeStripeToAnnual,
   canUpgradeToBusinessPlan,
@@ -561,7 +562,7 @@ function PlansTab() {
     null,
   );
   const { toast } = useToast();
-  const { logout, subscription, trial, user } = useAuth();
+  const { logout, subscription, trial, user, entitlementsStatus } = useAuth();
   const navigate = useNavigate();
   const {
     openBillingPortal,
@@ -916,7 +917,9 @@ function PlansTab() {
           }
 
           const isCurrentPlan = isCurrentCatalogPlan(plan, subscription);
-          const offerFreeTrial = canStartFreeTrial(user, subscription, trial);
+          const offerFreeTrial =
+            subscriptionEntitlementsReady(entitlementsStatus) &&
+            canStartFreeTrial(user, subscription, trial);
           // One-click term CTAs only apply when the card matches the owner's tier
           // (Individual cards for Individual, Family cards for Family).
           // Business cards have their own upgrade path.

@@ -287,6 +287,59 @@ export function getDashboardNavbarPlanLabel(
   return UPGRADE_PLAN_EXHAUSTED_LABEL;
 }
 
+export function subscriptionEntitlementsReady(
+  status: "idle" | "loading" | "ready" | "error",
+): boolean {
+  return status === "ready";
+}
+
+/** Gate trial CTAs on a settled subscription/trial payload from auth. */
+export function getDashboardNavbarPlanLabelWhenReady(
+  user: unknown,
+  subscription: SubscriptionState,
+  trial: TrialData | null | undefined,
+  entitlementsStatus: "idle" | "loading" | "ready" | "error",
+): string {
+  if (!subscriptionEntitlementsReady(entitlementsStatus)) {
+    return UPGRADE_PLAN_LABEL;
+  }
+  return getDashboardNavbarPlanLabel(user, subscription, trial);
+}
+
+export function getNewUserHomeStep1Copy(
+  user: unknown,
+  subscription: SubscriptionState,
+  trial: TrialData | null | undefined,
+): { heading: string; description: string; button: string } {
+  if (canStartFreeTrial(user, subscription, trial)) {
+    return {
+      heading: "Start your free trial",
+      description:
+        "Enjoy secure browsing and explore premium KeenVPN features for free.",
+      button: START_FREE_TRIAL_LABEL,
+    };
+  }
+  if (hasManageableSubscription(subscription) || trial?.active) {
+    return {
+      heading: UPGRADE_PLAN_LABEL,
+      description: "Pick a plan that fits you and keep your VPN protection going.",
+      button: UPGRADE_PLAN_LABEL,
+    };
+  }
+  if (trial?.endsAt) {
+    return {
+      heading: UPGRADE_PLAN_EXHAUSTED_LABEL,
+      description: "Your trial has ended. Choose a plan to keep browsing with KeenVPN.",
+      button: UPGRADE_PLAN_EXHAUSTED_LABEL,
+    };
+  }
+  return {
+    heading: "Subscribe",
+    description: "Choose a plan that fits your needs and subscribe to KeenVPN.",
+    button: "View plans",
+  };
+}
+
 /** Plan-card button on the subscription plans tab. */
 export function getDashboardPlanCardLabel(options: {
   isCurrentPlan: boolean;

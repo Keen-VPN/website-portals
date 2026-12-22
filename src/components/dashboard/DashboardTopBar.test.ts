@@ -13,6 +13,7 @@ const authState = vi.hoisted(() => ({
     daysRemaining: null,
   } as null | { active: boolean; endsAt: string | null; daysRemaining: number | null },
   loading: false,
+  entitlementsStatus: "ready" as "idle" | "loading" | "ready" | "error",
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({
@@ -49,6 +50,7 @@ describe("DashboardTopBar plan button", () => {
     authState.subscription = null;
     authState.trial = { active: false, endsAt: null, daysRemaining: null };
     authState.loading = false;
+    authState.entitlementsStatus = "ready";
   });
 
   afterEach(() => {
@@ -69,6 +71,18 @@ describe("DashboardTopBar plan button", () => {
     view.unmount();
   });
 
+  it("says Upgrade plan while an active trial has no subscription", () => {
+    authState.trial = {
+      active: true,
+      endsAt: "2026-12-29T00:00:00.000Z",
+      daysRemaining: 7,
+    };
+    const view = renderTopBar();
+    expect(view.container.textContent).toContain("Upgrade plan");
+    expect(view.container.textContent).not.toContain("Start free trial");
+    view.unmount();
+  });
+
   it("says Upgrade Plan after the trial is exhausted with no plan", () => {
     authState.trial = {
       active: false,
@@ -77,6 +91,14 @@ describe("DashboardTopBar plan button", () => {
     };
     const view = renderTopBar();
     expect(view.container.textContent).toContain("Upgrade Plan");
+    view.unmount();
+  });
+
+  it("avoids trial copy until entitlements are ready", () => {
+    authState.entitlementsStatus = "loading";
+    const view = renderTopBar();
+    expect(view.container.textContent).toContain("Upgrade plan");
+    expect(view.container.textContent).not.toContain("Start free trial");
     view.unmount();
   });
 });

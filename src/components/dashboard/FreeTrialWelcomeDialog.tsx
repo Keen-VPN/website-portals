@@ -2,9 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Check, Shield, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { canStartFreeTrial } from "@/lib/subscription-cta";
+import {
+  canStartFreeTrial,
+  subscriptionEntitlementsReady,
+} from "@/lib/subscription-cta";
 
 const DISMISS_PREFIX = "keenvpn.free-trial-welcome.";
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 function dismissKey(userId: string): string {
   return `${DISMISS_PREFIX}${userId}`;
@@ -34,13 +39,20 @@ const BENEFITS = [
 
 export default function FreeTrialWelcomeDialog() {
   const navigate = useNavigate();
-  const { user, keenUserId, subscription, trial, loading } = useAuth();
+  const { user, keenUserId, subscription, trial, loading, entitlementsStatus } =
+    useAuth();
   const [open, setOpen] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const accountId = keenUserId || user?.uid || "";
+  const closeRef = useRef<() => void>(() => undefined);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (loading || !user || !accountId) {
+    if (
+      loading ||
+      !user ||
+      !keenUserId ||
+      !subscriptionEntitlementsReady(entitlementsStatus)
+    ) {
       setOpen(false);
       return;
     }
@@ -48,23 +60,74 @@ export default function FreeTrialWelcomeDialog() {
       setOpen(false);
       return;
     }
-    setOpen(!wasDismissed(accountId));
-  }, [accountId, loading, subscription, trial, user]);
+    setOpen(!wasDismissed(keenUserId));
+  }, [entitlementsStatus, keenUserId, loading, subscription, trial, user]);
 
   const close = useCallback(() => {
-    if (accountId) rememberDismissed(accountId);
+    if (keenUserId) rememberDismissed(keenUserId);
     setOpen(false);
-  }, [accountId]);
+  }, [keenUserId]);
+
+  closeRef.current = close;
 
   useEffect(() => {
-    if (!open) return;
-    dialogRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
+    if (!open) {
+      lastFocusedRef.current?.focus();
+      lastFocusedRef.current = null;
+      return;
+    }
+
+    lastFocusedRef.current = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const focusInitial = () => {
+      const root = dialogRef.current;
+      if (!root) return;
+      const preferred =
+        root.querySelector<HTMLElement>("button:not([disabled])") ?? root;
+      preferred.focus();
     };
+    const focusTimer = window.setTimeout(focusInitial, 0);
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const root = dialogRef.current;
+      if (!root) return;
+      const focusables = Array.from(
+        root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      ).filter((el) => !el.hasAttribute("disabled") && el.tabIndex !== -1);
+      if (focusables.length === 0) {
+        event.preventDefault();
+        root.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey) {
+        if (active === first || active === root || !root.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !root.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [close, open]);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
 
   const startTrial = () => {
     close();
@@ -74,7 +137,7 @@ export default function FreeTrialWelcomeDialog() {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center px-4">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:items-center sm:px-4 sm:pb-4 sm:pt-4">
       <button
         type="button"
         aria-label="Close free trial offer"
@@ -87,23 +150,23 @@ export default function FreeTrialWelcomeDialog() {
         aria-modal="true"
         aria-labelledby="free-trial-welcome-title"
         tabIndex={-1}
-        className="relative w-full max-w-[420px] rounded-[22px] bg-white px-6 pb-6 pt-8 shadow-[0_24px_60px_rgba(15,32,64,0.2)] outline-none sm:px-8"
+        className="relative max-h-[min(100dvh-1.5rem,720px)] w-full max-w-[420px] overflow-y-auto overscroll-contain rounded-[22px] bg-white px-5 pb-5 pt-7 shadow-[0_24px_60px_rgba(15,32,64,0.2)] outline-none sm:px-8 sm:pb-6 sm:pt-8"
       >
         <button
           type="button"
           onClick={close}
           aria-label="Close"
-          className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-[#8b97a8] hover:bg-[#f3f6fa]"
+          className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full text-[#8b97a8] hover:bg-[#f3f6fa] sm:right-4 sm:top-4 sm:h-8 sm:w-8"
         >
           <X className="h-4 w-4" />
         </button>
 
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#eef3fb] text-[#0f2040]">
-          <Shield className="h-7 w-7" />
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eef3fb] text-[#0f2040] sm:h-14 sm:w-14">
+          <Shield className="h-6 w-6 sm:h-7 sm:w-7" />
         </div>
         <h2
           id="free-trial-welcome-title"
-          className="mt-5 text-center text-[26px] font-bold leading-tight tracking-[-0.4px] text-[#071f3f]"
+          className="mt-4 text-center text-[22px] font-bold leading-tight tracking-[-0.4px] text-[#071f3f] sm:mt-5 sm:text-[26px]"
         >
           Unlock the full KeenVPN experience
         </h2>
@@ -112,7 +175,7 @@ export default function FreeTrialWelcomeDialog() {
           private and secure online experience.
         </p>
 
-        <div className="my-5 h-px bg-[#e8edf4]" />
+        <div className="my-4 h-px bg-[#e8edf4] sm:my-5" />
 
         <ul className="space-y-3">
           {BENEFITS.map((benefit) => (
@@ -128,7 +191,7 @@ export default function FreeTrialWelcomeDialog() {
         <button
           type="button"
           onClick={startTrial}
-          className="mt-6 h-12 w-full rounded-[10px] bg-[#0f2040] text-[15px] font-semibold text-white hover:bg-[#13284a]"
+          className="mt-5 h-12 w-full rounded-[10px] bg-[#0f2040] text-[15px] font-semibold text-white hover:bg-[#13284a] sm:mt-6"
         >
           Start free trial
         </button>
