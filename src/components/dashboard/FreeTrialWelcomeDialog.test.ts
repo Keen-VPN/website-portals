@@ -15,6 +15,7 @@ const authState = vi.hoisted(() => ({
   } as null | { active: boolean; endsAt: string | null; daysRemaining: number | null },
   loading: false,
   entitlementsStatus: "ready" as "idle" | "loading" | "ready" | "error",
+  accountSetupPending: false,
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({
@@ -75,6 +76,7 @@ describe("FreeTrialWelcomeDialog", () => {
     authState.trial = { active: false, endsAt: null, daysRemaining: null };
     authState.loading = false;
     authState.entitlementsStatus = "ready";
+    authState.accountSetupPending = false;
   });
 
   afterEach(() => {
@@ -83,18 +85,27 @@ describe("FreeTrialWelcomeDialog", () => {
 
   it("shows the first-visit trial offer for a new signed-in user", () => {
     const view = renderDialog();
-    expect(view.container.textContent).toContain(
+    expect(document.body.textContent).toContain(
       "Unlock the full KeenVPN experience",
     );
-    expect(view.container.textContent).toContain("Start free trial");
-    expect(view.container.textContent).toContain("Maybe later");
+    expect(document.body.textContent).toContain("Start free trial");
+    expect(document.body.textContent).toContain("Maybe later");
     view.unmount();
   });
 
   it("waits for the backend account id before opening", () => {
     authState.keenUserId = null;
     const view = renderDialog();
-    expect(view.container.textContent).not.toContain(
+    expect(document.body.textContent).not.toContain(
+      "Unlock the full KeenVPN experience",
+    );
+    view.unmount();
+  });
+
+  it("stays closed while account setup dialogs are pending", () => {
+    authState.accountSetupPending = true;
+    const view = renderDialog();
+    expect(document.body.textContent).not.toContain(
       "Unlock the full KeenVPN experience",
     );
     view.unmount();
@@ -103,14 +114,14 @@ describe("FreeTrialWelcomeDialog", () => {
   it("stays closed while entitlements are loading or failed", () => {
     authState.entitlementsStatus = "loading";
     const loading = renderDialog();
-    expect(loading.container.textContent).not.toContain(
+    expect(document.body.textContent).not.toContain(
       "Unlock the full KeenVPN experience",
     );
     loading.unmount();
 
     authState.entitlementsStatus = "error";
     const failed = renderDialog();
-    expect(failed.container.textContent).not.toContain(
+    expect(document.body.textContent).not.toContain(
       "Unlock the full KeenVPN experience",
     );
     failed.unmount();
@@ -118,7 +129,7 @@ describe("FreeTrialWelcomeDialog", () => {
 
   it("sends Start free trial to the subscription plans tab", () => {
     const view = renderDialog();
-    const start = Array.from(view.container.querySelectorAll("button")).find(
+    const start = Array.from(document.body.querySelectorAll("button")).find(
       (button) => button.textContent === "Start free trial",
     );
     expect(start).toBeTruthy();
@@ -133,26 +144,26 @@ describe("FreeTrialWelcomeDialog", () => {
 
   it("remembers Maybe later for that account", () => {
     const view = renderDialog();
-    const later = Array.from(view.container.querySelectorAll("button")).find(
+    const later = Array.from(document.body.querySelectorAll("button")).find(
       (button) => button.textContent === "Maybe later",
     );
     act(() => {
       later?.click();
     });
-    expect(view.container.textContent).not.toContain(
+    expect(document.body.textContent).not.toContain(
       "Unlock the full KeenVPN experience",
     );
     view.unmount();
 
     const again = renderDialog();
-    expect(again.container.textContent).not.toContain(
+    expect(document.body.textContent).not.toContain(
       "Unlock the full KeenVPN experience",
     );
     again.unmount();
 
     authState.keenUserId = "keen_2";
     const otherAccount = renderDialog();
-    expect(otherAccount.container.textContent).toContain(
+    expect(document.body.textContent).toContain(
       "Unlock the full KeenVPN experience",
     );
     otherAccount.unmount();
@@ -165,7 +176,7 @@ describe("FreeTrialWelcomeDialog", () => {
       daysRemaining: 7,
     };
     const activeTrial = renderDialog();
-    expect(activeTrial.container.textContent).not.toContain(
+    expect(document.body.textContent).not.toContain(
       "Unlock the full KeenVPN experience",
     );
     activeTrial.unmount();
@@ -178,7 +189,7 @@ describe("FreeTrialWelcomeDialog", () => {
       daysRemaining: 0,
     };
     const exhausted = renderDialog();
-    expect(exhausted.container.textContent).not.toContain(
+    expect(document.body.textContent).not.toContain(
       "Unlock the full KeenVPN experience",
     );
     exhausted.unmount();
@@ -186,7 +197,7 @@ describe("FreeTrialWelcomeDialog", () => {
     authState.trial = { active: false, endsAt: null, daysRemaining: null };
     authState.subscription = { status: "active" };
     const subscribed = renderDialog();
-    expect(subscribed.container.textContent).not.toContain(
+    expect(document.body.textContent).not.toContain(
       "Unlock the full KeenVPN experience",
     );
     subscribed.unmount();

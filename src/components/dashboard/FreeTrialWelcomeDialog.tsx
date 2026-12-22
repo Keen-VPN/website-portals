@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { Check, Shield, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -38,8 +39,15 @@ const BENEFITS = [
 
 export default function FreeTrialWelcomeDialog() {
   const navigate = useNavigate();
-  const { user, keenUserId, subscription, trial, loading, entitlementsStatus } =
-    useAuth();
+  const {
+    user,
+    keenUserId,
+    subscription,
+    trial,
+    loading,
+    entitlementsStatus,
+    accountSetupPending,
+  } = useAuth();
   const [open, setOpen] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -48,6 +56,7 @@ export default function FreeTrialWelcomeDialog() {
       loading ||
       !user ||
       !keenUserId ||
+      accountSetupPending ||
       !subscriptionEntitlementsReady(entitlementsStatus)
     ) {
       setOpen(false);
@@ -58,7 +67,15 @@ export default function FreeTrialWelcomeDialog() {
       return;
     }
     setOpen(!wasDismissed(keenUserId));
-  }, [entitlementsStatus, keenUserId, loading, subscription, trial, user]);
+  }, [
+    accountSetupPending,
+    entitlementsStatus,
+    keenUserId,
+    loading,
+    subscription,
+    trial,
+    user,
+  ]);
 
   const close = useCallback(() => {
     if (keenUserId) rememberDismissed(keenUserId);
@@ -78,12 +95,12 @@ export default function FreeTrialWelcomeDialog() {
 
   if (!open) return null;
 
-  return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:items-center sm:px-4 sm:pb-4 sm:pt-4">
+  return createPortal(
+    <div className="pointer-events-auto fixed inset-0 z-[220] flex items-end justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:items-center sm:px-4 sm:pb-4 sm:pt-4">
       <button
         type="button"
         aria-label="Close free trial offer"
-        className="absolute inset-0 bg-[#0f2040]/35"
+        className="absolute inset-0 cursor-pointer bg-[#0f2040]/35"
         onClick={close}
       />
       <div
@@ -98,7 +115,7 @@ export default function FreeTrialWelcomeDialog() {
           type="button"
           onClick={close}
           aria-label="Close"
-          className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full text-[#8b97a8] hover:bg-[#f3f6fa] sm:right-4 sm:top-4 sm:h-8 sm:w-8"
+          className="absolute right-3 top-3 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#8b97a8] hover:bg-[#f3f6fa] sm:right-4 sm:top-4 sm:h-8 sm:w-8"
         >
           <X className="h-4 w-4" />
         </button>
@@ -133,14 +150,14 @@ export default function FreeTrialWelcomeDialog() {
         <button
           type="button"
           onClick={startTrial}
-          className="mt-5 h-12 w-full rounded-[10px] bg-[#0f2040] text-[15px] font-semibold text-white hover:bg-[#13284a] sm:mt-6"
+          className="mt-5 h-12 w-full cursor-pointer rounded-[10px] bg-[#0f2040] text-[15px] font-semibold text-white hover:bg-[#13284a] sm:mt-6"
         >
           Start free trial
         </button>
         <button
           type="button"
           onClick={close}
-          className="mt-3 h-12 w-full rounded-[10px] border border-[#dbe2ec] bg-white text-[15px] font-semibold text-[#0f2040] hover:bg-[#f5f7fb]"
+          className="mt-3 h-12 w-full cursor-pointer rounded-[10px] border border-[#dbe2ec] bg-white text-[15px] font-semibold text-[#0f2040] hover:bg-[#f5f7fb]"
         >
           Maybe later
         </button>
@@ -149,6 +166,7 @@ export default function FreeTrialWelcomeDialog() {
           subscription.
         </p>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
