@@ -907,26 +907,47 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     let cancelled = false;
+    let retryTimer: number | undefined;
+    let attempt = 0;
     signupSourceCheckedRef.current = true;
 
-    void getSignupSourceStatus(token)
-      .then((response) => {
+    const scheduleRetry = () => {
+      const delay = Math.min(1000 * 2 ** attempt, 8000);
+      attempt += 1;
+      retryTimer = window.setTimeout(() => {
+        void checkSignupSource();
+      }, delay);
+    };
+
+    const checkSignupSource = async () => {
+      try {
+        const response = await getSignupSourceStatus(token);
         if (cancelled) {
           return;
         }
-        if (response.success && response.shouldPrompt) {
+        if (!response.success) {
+          scheduleRetry();
+          return;
+        }
+        if (response.shouldPrompt) {
           setSignupSourceDialogOpen(true);
         }
-      })
-      .finally(() => {
+        setSignupSourceCheckComplete(true);
+      } catch {
         if (!cancelled) {
-          setSignupSourceCheckComplete(true);
+          scheduleRetry();
         }
-      });
+      }
+    };
+
+    void checkSignupSource();
 
     return () => {
       cancelled = true;
       signupSourceCheckedRef.current = false;
+      if (retryTimer !== undefined) {
+        window.clearTimeout(retryTimer);
+      }
     };
   }, [hasSessionToken, contactEmailStatusReady, contactEmailDialogOpen]);
 
