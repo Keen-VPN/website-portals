@@ -129,6 +129,8 @@ interface AuthContextType {
   trial: TrialData | null;
   entitlements: UserEntitlements | null;
   entitlementsStatus: EntitlementsStatus;
+  /** True while contact-email or signup-source setup dialogs are open or still being checked. */
+  accountSetupPending: boolean;
   loading: boolean;
   isAuthenticating: boolean;
   linkedProviders: LinkedProviders | null;
@@ -191,6 +193,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const subscriptionLifecycleSeededRef = useRef(false);
   const signupSourceCheckedRef = useRef(false);
   const [signupSourceDialogOpen, setSignupSourceDialogOpen] = useState(false);
+  const [signupSourceCheckComplete, setSignupSourceCheckComplete] = useState(false);
   const [contactEmailDialogOpen, setContactEmailDialogOpen] = useState(false);
   const [contactEmailStatusReady, setContactEmailStatusReady] = useState(false);
   const { toast, dismiss: dismissToast } = useToast();
@@ -843,6 +846,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setContactEmailStatusReady(false);
       setContactEmailDialogOpen(false);
       signupSourceCheckedRef.current = false;
+      setSignupSourceCheckComplete(false);
+      setSignupSourceDialogOpen(false);
       return;
     }
 
@@ -902,19 +907,58 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     let cancelled = false;
+    let retryTimer: number | undefined;
+    let attempt = 0;
+    const maxAttempts = 4;
     signupSourceCheckedRef.current = true;
 
-    void getSignupSourceStatus(token).then((response) => {
-      if (cancelled) {
+    const finishWithoutPrompt = () => {
+      // Signup source already fails open when status cannot be loaded.
+      // After bounded retries, release the trial offer instead of polling forever.
+      setSignupSourceCheckComplete(true);
+    };
+
+    const scheduleRetry = () => {
+      if (attempt >= maxAttempts) {
+        finishWithoutPrompt();
         return;
       }
-      if (response.success && response.shouldPrompt) {
-        setSignupSourceDialogOpen(true);
+      const delay = Math.min(1000 * 2 ** (attempt - 1), 4000);
+      retryTimer = window.setTimeout(() => {
+        void checkSignupSource();
+      }, delay);
+    };
+
+    const checkSignupSource = async () => {
+      attempt += 1;
+      try {
+        const response = await getSignupSourceStatus(token);
+        if (cancelled) {
+          return;
+        }
+        if (!response.success) {
+          scheduleRetry();
+          return;
+        }
+        if (response.shouldPrompt) {
+          setSignupSourceDialogOpen(true);
+        }
+        setSignupSourceCheckComplete(true);
+      } catch {
+        if (!cancelled) {
+          scheduleRetry();
+        }
       }
-    });
+    };
+
+    void checkSignupSource();
 
     return () => {
       cancelled = true;
+      signupSourceCheckedRef.current = false;
+      if (retryTimer !== undefined) {
+        window.clearTimeout(retryTimer);
+      }
     };
   }, [hasSessionToken, contactEmailStatusReady, contactEmailDialogOpen]);
 
@@ -1249,6 +1293,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearSessionToken();
       clearStripeCheckoutReturn();
       signupSourceCheckedRef.current = false;
+      setSignupSourceCheckComplete(false);
       setSignupSourceDialogOpen(false);
       setHasSessionToken(false);
       setUser(null);
@@ -1320,6 +1365,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     trial,
     entitlements,
     entitlementsStatus,
+    accountSetupPending:
+      hasSessionToken &&
+      (!contactEmailStatusReady ||
+        contactEmailDialogOpen ||
+        !signupSourceCheckComplete ||
+        signupSourceDialogOpen),
     loading,
     isAuthenticating,
     linkedProviders,
@@ -1330,7 +1381,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     refreshSubscription,
     patchSubscription,
     refreshLinkedProviders,
-  }), [user, keenUserId, subscription, trial, entitlements, entitlementsStatus, loading, isAuthenticating, hasSessionToken, linkedProviders, authProvider, signIn, logout, refreshSubscription, patchSubscription, refreshLinkedProviders]);
+  }), [user, keenUserId, subscription, trial, entitlements, entitlementsStatus, contactEmailStatusReady, contactEmailDialogOpen, signupSourceCheckComplete, signupSourceDialogOpen, loading, isAuthenticating, hasSessionToken, linkedProviders, authProvider, signIn, logout, refreshSubscription, patchSubscription, refreshLinkedProviders]);
 
   const sessionTokenForDialogs = React.useMemo(() => {
     if (
