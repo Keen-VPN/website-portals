@@ -318,11 +318,32 @@ describe("dashboard free-trial labels", () => {
     expect(getDashboardNavbarPlanLabelWhenReady(user, null, unusedTrial, "loading")).toBe(
       "Upgrade plan",
     );
+    expect(
+      getDashboardNavbarPlanLabelWhenReady(user, stripeSub(), unusedTrial, "loading"),
+    ).toBe("Upgrade plan");
+    expect(
+      getDashboardNavbarPlanLabelWhenReady(
+        user,
+        null,
+        {
+          active: true,
+          endsAt: "2026-12-29T00:00:00.000Z",
+          daysRemaining: 7,
+        },
+        "error",
+      ),
+    ).toBe("Upgrade plan");
+    expect(
+      getDashboardNavbarPlanLabelWhenReady(user, null, exhaustedTrial, "loading"),
+    ).toBe("Upgrade Plan");
+    expect(
+      getDashboardNavbarPlanLabelWhenReady(user, null, unusedTrial, "ready"),
+    ).toBe("Start free trial");
   });
 
   it("labels the new-user home step for trial states", () => {
     const user = { uid: "user_1" };
-  const unusedTrial: TrialData = {
+    const unusedTrial: TrialData = {
       active: false,
       endsAt: null,
       daysRemaining: null,
@@ -338,15 +359,50 @@ describe("dashboard free-trial labels", () => {
       daysRemaining: 0,
     };
 
-    expect(getNewUserHomeStep1Copy(user, null, unusedTrial).button).toBe(
+    expect(getNewUserHomeStep1Copy(user, null, unusedTrial, "ready").button).toBe(
       "Start free trial",
     );
-    expect(getNewUserHomeStep1Copy(user, null, activeTrial).button).toBe(
+    expect(getNewUserHomeStep1Copy(user, null, activeTrial, "ready").button).toBe(
       "Upgrade plan",
     );
-    expect(getNewUserHomeStep1Copy(user, null, exhaustedTrial).button).toBe(
-      "Upgrade Plan",
-    );
+    expect(
+      getNewUserHomeStep1Copy(user, null, exhaustedTrial, "ready").button,
+    ).toBe("Upgrade Plan");
+  });
+
+  it("keeps home step copy aligned with navbar until entitlements settle", () => {
+    const user = { uid: "user_1" };
+    const unusedTrial: TrialData = {
+      active: false,
+      endsAt: null,
+      daysRemaining: null,
+    };
+    const activeTrial: TrialData = {
+      active: true,
+      endsAt: "2026-12-29T00:00:00.000Z",
+      daysRemaining: 7,
+    };
+    const exhaustedTrial: TrialData = {
+      active: false,
+      endsAt: "2026-01-01T00:00:00.000Z",
+      daysRemaining: 0,
+    };
+
+    expect(
+      getNewUserHomeStep1Copy(user, null, unusedTrial, "loading").button,
+    ).toBe("Upgrade plan");
+    expect(
+      getNewUserHomeStep1Copy(user, stripeSub(), unusedTrial, "idle").button,
+    ).toBe("Upgrade plan");
+    expect(
+      getNewUserHomeStep1Copy(user, null, activeTrial, "error").button,
+    ).toBe("Upgrade plan");
+    expect(
+      getNewUserHomeStep1Copy(user, null, exhaustedTrial, "loading").button,
+    ).toBe("Upgrade Plan");
+    expect(
+      getNewUserHomeStep1Copy(user, null, unusedTrial, "loading").button,
+    ).not.toBe("Start free trial");
   });
 
   it("labels plan cards for trial, current plan, and exhausted trial", () => {

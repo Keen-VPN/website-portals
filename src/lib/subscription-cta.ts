@@ -293,6 +293,23 @@ export function subscriptionEntitlementsReady(
   return status === "ready";
 }
 
+/**
+ * Keep known plan/trial labels while entitlements are still settling.
+ * Unknown/unsettled data uses Upgrade plan so trial CTAs stay hidden.
+ */
+function getDashboardPlanLabelWhileUnsettled(
+  subscription: SubscriptionState,
+  trial: TrialData | null | undefined,
+): string {
+  if (hasManageableSubscription(subscription) || trial?.active) {
+    return UPGRADE_PLAN_LABEL;
+  }
+  if (trial?.endsAt) {
+    return UPGRADE_PLAN_EXHAUSTED_LABEL;
+  }
+  return UPGRADE_PLAN_LABEL;
+}
+
 /** Gate trial CTAs on a settled subscription/trial payload from auth. */
 export function getDashboardNavbarPlanLabelWhenReady(
   user: unknown,
@@ -301,16 +318,50 @@ export function getDashboardNavbarPlanLabelWhenReady(
   entitlementsStatus: "idle" | "loading" | "ready" | "error",
 ): string {
   if (!subscriptionEntitlementsReady(entitlementsStatus)) {
-    return UPGRADE_PLAN_LABEL;
+    return getDashboardPlanLabelWhileUnsettled(subscription, trial);
   }
   return getDashboardNavbarPlanLabel(user, subscription, trial);
+}
+
+function getUpgradePlanHomeStep1Copy(): {
+  heading: string;
+  description: string;
+  button: string;
+} {
+  return {
+    heading: UPGRADE_PLAN_LABEL,
+    description: "Pick a plan that fits you and keep your VPN protection going.",
+    button: UPGRADE_PLAN_LABEL,
+  };
+}
+
+function getExhaustedTrialHomeStep1Copy(): {
+  heading: string;
+  description: string;
+  button: string;
+} {
+  return {
+    heading: UPGRADE_PLAN_EXHAUSTED_LABEL,
+    description: "Your trial has ended. Choose a plan to keep browsing with KeenVPN.",
+    button: UPGRADE_PLAN_EXHAUSTED_LABEL,
+  };
 }
 
 export function getNewUserHomeStep1Copy(
   user: unknown,
   subscription: SubscriptionState,
   trial: TrialData | null | undefined,
+  entitlementsStatus: "idle" | "loading" | "ready" | "error",
 ): { heading: string; description: string; button: string } {
+  if (!subscriptionEntitlementsReady(entitlementsStatus)) {
+    if (
+      getDashboardPlanLabelWhileUnsettled(subscription, trial) ===
+      UPGRADE_PLAN_EXHAUSTED_LABEL
+    ) {
+      return getExhaustedTrialHomeStep1Copy();
+    }
+    return getUpgradePlanHomeStep1Copy();
+  }
   if (canStartFreeTrial(user, subscription, trial)) {
     return {
       heading: "Start your free trial",
@@ -320,18 +371,10 @@ export function getNewUserHomeStep1Copy(
     };
   }
   if (hasManageableSubscription(subscription) || trial?.active) {
-    return {
-      heading: UPGRADE_PLAN_LABEL,
-      description: "Pick a plan that fits you and keep your VPN protection going.",
-      button: UPGRADE_PLAN_LABEL,
-    };
+    return getUpgradePlanHomeStep1Copy();
   }
   if (trial?.endsAt) {
-    return {
-      heading: UPGRADE_PLAN_EXHAUSTED_LABEL,
-      description: "Your trial has ended. Choose a plan to keep browsing with KeenVPN.",
-      button: UPGRADE_PLAN_EXHAUSTED_LABEL,
-    };
+    return getExhaustedTrialHomeStep1Copy();
   }
   return {
     heading: "Subscribe",

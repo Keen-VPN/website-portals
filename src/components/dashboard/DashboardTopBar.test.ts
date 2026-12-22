@@ -101,4 +101,17 @@ describe("DashboardTopBar plan button", () => {
     expect(view.container.textContent).not.toContain("Start free trial");
     view.unmount();
   });
+
+  it("keeps Upgrade Plan for a known exhausted trial while entitlements load", () => {
+    authState.entitlementsStatus = "loading";
+    authState.trial = {
+      active: false,
+      endsAt: "2026-01-01T00:00:00.000Z",
+      daysRemaining: 0,
+    };
+    const view = renderTopBar();
+    expect(view.container.textContent).toContain("Upgrade Plan");
+    expect(view.container.textContent).not.toContain("Start free trial");
+    view.unmount();
+  });
 });

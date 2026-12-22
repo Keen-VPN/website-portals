@@ -256,8 +256,13 @@ function SubscribedHome() {
 
 function NewUserHome() {
   const navigate = useNavigate();
-  const { user, subscription, trial } = useAuth();
-  const step1 = getNewUserHomeStep1Copy(user, subscription, trial);
+  const { user, subscription, trial, entitlementsStatus } = useAuth();
+  const step1 = getNewUserHomeStep1Copy(
+    user,
+    subscription,
+    trial,
+    entitlementsStatus,
+  );
 
   return (
     <div className="p-4 sm:p-6 lg:p-7">
