@@ -1,5 +1,6 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
+import { useDashboardDialogFocus } from "@/hooks/use-dashboard-dialog-focus";
 import { cn } from "@/lib/utils";
 
 interface DashboardSlideDialogProps {
@@ -10,9 +11,6 @@ interface DashboardSlideDialogProps {
   ariaLabelledBy?: string;
   className?: string;
 }
-
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * Branded dashboard modal without Radix scroll-lock (avoids broken body
@@ -30,7 +28,6 @@ export function DashboardSlideDialog({
 }: DashboardSlideDialogProps) {
   const [mounted, setMounted] = React.useState(false);
   const contentRef = React.useRef<HTMLDivElement>(null);
-  const previousFocusRef = React.useRef<HTMLElement | null>(null);
   const onOpenChangeRef = React.useRef(onOpenChange);
 
   React.useEffect(() => {
@@ -41,74 +38,12 @@ export function DashboardSlideDialog({
     setMounted(true);
   }, []);
 
-  React.useEffect(() => {
-    if (!open) return;
-
-    previousFocusRef.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const focusInitial = () => {
-      const root = contentRef.current;
-      if (!root) return;
-      // Prefer an editable field (e.g. new email) over Close / Cancel buttons.
-      const preferred =
-        root.querySelector<HTMLElement>(
-          'input:not([readonly]):not([disabled]), textarea:not([readonly]):not([disabled])',
-        ) ??
-        root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)[0] ??
-        root;
-      preferred.focus();
-    };
-    const focusTimer = window.setTimeout(focusInitial, 0);
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onOpenChangeRef.current(false);
-        return;
-      }
-      if (event.key !== "Tab") return;
-
-      const root = contentRef.current;
-      if (!root) return;
-      const focusables = Array.from(
-        root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter((el) => !el.hasAttribute("disabled") && el.tabIndex !== -1);
-      if (focusables.length === 0) {
-        event.preventDefault();
-        root.focus();
-        return;
-      }
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement;
-
-      if (event.shiftKey) {
-        if (active === first || !root.contains(active)) {
-          event.preventDefault();
-          last.focus();
-        }
-      } else if (active === last || !root.contains(active)) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      window.clearTimeout(focusTimer);
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-      previousFocusRef.current?.focus?.();
-      previousFocusRef.current = null;
-    };
-  }, [open]);
+  useDashboardDialogFocus({
+    open,
+    dialogRef: contentRef,
+    onClose: () => onOpenChangeRef.current(false),
+    initialFocus: "editable",
+  });
 
   if (!mounted || !open) return null;
 

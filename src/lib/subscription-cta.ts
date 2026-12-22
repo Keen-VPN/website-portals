@@ -2,8 +2,12 @@ import type { SubscriptionData, TrialData } from "@/auth/types";
 import { isApplePlatform } from "@/lib/device-detection";
 
 export const START_FREE_TRIAL_NOW_LABEL = "Start Free Trial Now";
+export const START_FREE_TRIAL_LABEL = "Start free trial";
 export const SUBSCRIBE_NOW_LABEL = "Subscribe Now";
 export const MANAGE_SUBSCRIPTION_LABEL = "Manage Subscription";
+export const MANAGE_BILLING_LABEL = "Manage Billing";
+export const UPGRADE_PLAN_LABEL = "Upgrade plan";
+export const UPGRADE_PLAN_EXHAUSTED_LABEL = "Upgrade Plan";
 
 const manageableSubscriptionStatuses = new Set([
   "active",
@@ -266,6 +270,133 @@ export function getSubscriptionCtaLabel(
   return canStartFreeTrial(user, subscription, trial)
     ? START_FREE_TRIAL_NOW_LABEL
     : SUBSCRIBE_NOW_LABEL;
+}
+
+/** Navbar plan button beside Download apps. */
+export function getDashboardNavbarPlanLabel(
+  user: unknown,
+  subscription: SubscriptionState,
+  trial: TrialData | null | undefined,
+): string {
+  if (canStartFreeTrial(user, subscription, trial)) {
+    return START_FREE_TRIAL_LABEL;
+  }
+  if (hasManageableSubscription(subscription) || trial?.active) {
+    return UPGRADE_PLAN_LABEL;
+  }
+  return UPGRADE_PLAN_EXHAUSTED_LABEL;
+}
+
+export function subscriptionEntitlementsReady(
+  status: "idle" | "loading" | "ready" | "error",
+): boolean {
+  return status === "ready";
+}
+
+/**
+ * Keep known plan/trial labels while entitlements are still settling.
+ * Unknown/unsettled data uses Upgrade plan so trial CTAs stay hidden.
+ */
+function getDashboardPlanLabelWhileUnsettled(
+  subscription: SubscriptionState,
+  trial: TrialData | null | undefined,
+): string {
+  if (hasManageableSubscription(subscription) || trial?.active) {
+    return UPGRADE_PLAN_LABEL;
+  }
+  if (trial?.endsAt) {
+    return UPGRADE_PLAN_EXHAUSTED_LABEL;
+  }
+  return UPGRADE_PLAN_LABEL;
+}
+
+/** Gate trial CTAs on a settled subscription/trial payload from auth. */
+export function getDashboardNavbarPlanLabelWhenReady(
+  user: unknown,
+  subscription: SubscriptionState,
+  trial: TrialData | null | undefined,
+  entitlementsStatus: "idle" | "loading" | "ready" | "error",
+): string {
+  if (!subscriptionEntitlementsReady(entitlementsStatus)) {
+    return getDashboardPlanLabelWhileUnsettled(subscription, trial);
+  }
+  return getDashboardNavbarPlanLabel(user, subscription, trial);
+}
+
+function getUpgradePlanHomeStep1Copy(): {
+  heading: string;
+  description: string;
+  button: string;
+} {
+  return {
+    heading: UPGRADE_PLAN_LABEL,
+    description: "Pick a plan that fits you and keep your VPN protection going.",
+    button: UPGRADE_PLAN_LABEL,
+  };
+}
+
+function getExhaustedTrialHomeStep1Copy(): {
+  heading: string;
+  description: string;
+  button: string;
+} {
+  return {
+    heading: UPGRADE_PLAN_EXHAUSTED_LABEL,
+    description: "Your trial has ended. Choose a plan to keep browsing with KeenVPN.",
+    button: UPGRADE_PLAN_EXHAUSTED_LABEL,
+  };
+}
+
+export function getNewUserHomeStep1Copy(
+  user: unknown,
+  subscription: SubscriptionState,
+  trial: TrialData | null | undefined,
+  entitlementsStatus: "idle" | "loading" | "ready" | "error",
+): { heading: string; description: string; button: string } {
+  if (!subscriptionEntitlementsReady(entitlementsStatus)) {
+    if (
+      getDashboardPlanLabelWhileUnsettled(subscription, trial) ===
+      UPGRADE_PLAN_EXHAUSTED_LABEL
+    ) {
+      return getExhaustedTrialHomeStep1Copy();
+    }
+    return getUpgradePlanHomeStep1Copy();
+  }
+  if (canStartFreeTrial(user, subscription, trial)) {
+    return {
+      heading: "Start your free trial",
+      description:
+        "Enjoy secure browsing and explore premium KeenVPN features for free.",
+      button: START_FREE_TRIAL_LABEL,
+    };
+  }
+  if (hasManageableSubscription(subscription) || trial?.active) {
+    return getUpgradePlanHomeStep1Copy();
+  }
+  if (trial?.endsAt) {
+    return getExhaustedTrialHomeStep1Copy();
+  }
+  return {
+    heading: "Subscribe",
+    description: "Choose a plan that fits your needs and subscribe to KeenVPN.",
+    button: "View plans",
+  };
+}
+
+/** Plan-card button on the subscription plans tab. */
+export function getDashboardPlanCardLabel(options: {
+  isCurrentPlan: boolean;
+  canOpenStripePortal: boolean;
+  offerFreeTrial: boolean;
+  cta: string;
+}): string {
+  if (options.isCurrentPlan) {
+    return options.canOpenStripePortal ? MANAGE_BILLING_LABEL : "Current plan";
+  }
+  if (options.offerFreeTrial) {
+    return START_FREE_TRIAL_LABEL;
+  }
+  return options.cta;
 }
 
 export type MembershipPlanTier = "individual" | "family" | "business";
