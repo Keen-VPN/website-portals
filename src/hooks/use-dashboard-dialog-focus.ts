@@ -16,23 +16,44 @@ interface UseDashboardDialogFocusOptions {
   initialFocus?: InitialFocus;
 }
 
+function isRenderedFocusable(el: HTMLElement): boolean {
+  if (el.hasAttribute("disabled") || el.tabIndex === -1) return false;
+  if (el.closest("[hidden], [aria-hidden='true']")) return false;
+
+  let node: HTMLElement | null = el;
+  while (node) {
+    const style = window.getComputedStyle(node);
+    if (style.display === "none" || style.visibility === "hidden") return false;
+    node = node.parentElement;
+  }
+  return true;
+}
+
+function getFocusableElements(root: HTMLElement): HTMLElement[] {
+  return Array.from(
+    root.querySelectorAll<HTMLElement>(DASHBOARD_DIALOG_FOCUSABLE_SELECTOR),
+  ).filter(isRenderedFocusable);
+}
+
 function resolveInitialFocus(
   root: HTMLElement,
   initialFocus: InitialFocus,
 ): HTMLElement {
   if (initialFocus === "editable") {
-    const editable = root.querySelector<HTMLElement>(
-      "input:not([readonly]):not([disabled]), textarea:not([readonly]):not([disabled])",
-    );
+    const editable = Array.from(
+      root.querySelectorAll<HTMLElement>(
+        "input:not([readonly]):not([disabled]), textarea:not([readonly]):not([disabled])",
+      ),
+    ).find(isRenderedFocusable);
     if (editable) return editable;
   }
   if (initialFocus === "textarea") {
-    const textarea = root.querySelector<HTMLElement>("textarea:not([disabled])");
+    const textarea = Array.from(
+      root.querySelectorAll<HTMLElement>("textarea:not([disabled])"),
+    ).find(isRenderedFocusable);
     if (textarea) return textarea;
   }
-  return (
-    root.querySelector<HTMLElement>(DASHBOARD_DIALOG_FOCUSABLE_SELECTOR) ?? root
-  );
+  return getFocusableElements(root)[0] ?? root;
 }
 
 /** Shared focus trap, Escape handling, and optional scroll lock for dashboard dialogs. */
@@ -79,9 +100,7 @@ export function useDashboardDialogFocus({
 
       const root = dialogRef.current;
       if (!root) return;
-      const focusables = Array.from(
-        root.querySelectorAll<HTMLElement>(DASHBOARD_DIALOG_FOCUSABLE_SELECTOR),
-      ).filter((el) => !el.hasAttribute("disabled") && el.tabIndex !== -1);
+      const focusables = getFocusableElements(root);
       if (focusables.length === 0) {
         event.preventDefault();
         root.focus();
