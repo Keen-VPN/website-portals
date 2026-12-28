@@ -5,31 +5,13 @@ import { Check, Shield, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDashboardDialogFocus } from "@/hooks/use-dashboard-dialog-focus";
 import {
+  freeTrialWelcomeDismissed,
+  rememberFreeTrialWelcomeDismissed,
+} from "@/lib/free-trial-welcome";
+import {
   canStartFreeTrial,
   subscriptionEntitlementsReady,
 } from "@/lib/subscription-cta";
-
-const DISMISS_PREFIX = "keenvpn.free-trial-welcome.";
-
-function dismissKey(userId: string): string {
-  return `${DISMISS_PREFIX}${userId}`;
-}
-
-function wasDismissed(userId: string): boolean {
-  try {
-    return localStorage.getItem(dismissKey(userId)) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function rememberDismissed(userId: string): void {
-  try {
-    localStorage.setItem(dismissKey(userId), "1");
-  } catch {
-    /* storage blocked */
-  }
-}
 
 const BENEFITS = [
   "Secure and encrypted browsing",
@@ -66,7 +48,7 @@ export default function FreeTrialWelcomeDialog() {
       setOpen(false);
       return;
     }
-    setOpen(!wasDismissed(keenUserId));
+    setOpen(!freeTrialWelcomeDismissed(keenUserId));
   }, [
     accountSetupPending,
     entitlementsStatus,
@@ -78,7 +60,7 @@ export default function FreeTrialWelcomeDialog() {
   ]);
 
   const close = useCallback(() => {
-    if (keenUserId) rememberDismissed(keenUserId);
+    if (keenUserId) rememberFreeTrialWelcomeDismissed(keenUserId);
     setOpen(false);
   }, [keenUserId]);
 
