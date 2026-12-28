@@ -916,6 +916,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     if (entitlementsStatus === "error") {
       if (entitlementRetryRef.current >= 4) {
+        // Eligibility is still unknown, so keep both dialogs closed.
+        // Release the pending flag so a later successful refresh can continue.
+        setSignupSourceDialogOpen(false);
+        setSignupSourceCheckComplete(true);
         return;
       }
       const token = getSessionToken();
@@ -932,6 +936,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
     entitlementRetryRef.current = 0;
+    setSignupSourceCheckComplete(false);
 
     const token = getSessionToken();
     if (!token) {
