@@ -27,6 +27,11 @@ import {
   getContactEmailStatus,
   isContactEmailRequired,
 } from '@/auth';
+import {
+  clearTrialWelcomeSession,
+  decideSignupSourcePrompt,
+  markTrialWelcomeSession,
+} from '@/lib/free-trial-welcome';
 import { SignupSourceDialog } from '@/components/SignupSourceDialog';
 import { ContactEmailRequiredDialog } from '@/components/ContactEmailRequiredDialog';
 import {
@@ -129,7 +134,7 @@ interface AuthContextType {
   trial: TrialData | null;
   entitlements: UserEntitlements | null;
   entitlementsStatus: EntitlementsStatus;
-  /** True while contact-email or signup-source setup dialogs are open or still being checked. */
+  /** True while contact-email setup is open, or while the signup-source check is still deciding whether to prompt. */
   accountSetupPending: boolean;
   loading: boolean;
   isAuthenticating: boolean;
@@ -192,6 +197,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const prevPaidActiveRef = useRef(false);
   const subscriptionLifecycleSeededRef = useRef(false);
   const signupSourceCheckedRef = useRef(false);
+  const entitlementRetryRef = useRef(0);
   const [signupSourceDialogOpen, setSignupSourceDialogOpen] = useState(false);
   const [signupSourceCheckComplete, setSignupSourceCheckComplete] = useState(false);
   const [contactEmailDialogOpen, setContactEmailDialogOpen] = useState(false);
@@ -846,8 +852,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setContactEmailStatusReady(false);
       setContactEmailDialogOpen(false);
       signupSourceCheckedRef.current = false;
+      entitlementRetryRef.current = 0;
       setSignupSourceCheckComplete(false);
       setSignupSourceDialogOpen(false);
+      clearTrialWelcomeSession();
       return;
     }
 
@@ -900,6 +908,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!contactEmailStatusReady || contactEmailDialogOpen) {
       return;
     }
+    if (!user || !keenUserId) {
+      return;
+    }
+    if (entitlementsStatus === "idle" || entitlementsStatus === "loading") {
+      return;
+    }
+    if (entitlementsStatus === "error") {
+      if (entitlementRetryRef.current >= 4) {
+        return;
+      }
+      const token = getSessionToken();
+      if (!token) {
+        return;
+      }
+      const delay = Math.min(1000 * 2 ** entitlementRetryRef.current, 4000);
+      entitlementRetryRef.current += 1;
+      const retryTimer = window.setTimeout(() => {
+        void fetchSubscriptionFromBackend(token);
+      }, delay);
+      return () => {
+        window.clearTimeout(retryTimer);
+      };
+    }
+    entitlementRetryRef.current = 0;
 
     const token = getSessionToken();
     if (!token) {
@@ -940,7 +972,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           scheduleRetry();
           return;
         }
-        if (response.shouldPrompt) {
+        const decision = decideSignupSourcePrompt({
+          shouldPrompt: response.shouldPrompt,
+          keenUserId,
+          entitlementsStatus,
+          user,
+          subscription,
+          trial,
+        });
+        if (decision === "wait") {
+          signupSourceCheckedRef.current = false;
+          return;
+        }
+        if (decision === "defer") {
+          markTrialWelcomeSession(keenUserId);
+        }
+        if (decision === "prompt") {
           setSignupSourceDialogOpen(true);
         }
         setSignupSourceCheckComplete(true);
@@ -960,7 +1007,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         window.clearTimeout(retryTimer);
       }
     };
-  }, [hasSessionToken, contactEmailStatusReady, contactEmailDialogOpen]);
+  }, [
+    contactEmailDialogOpen,
+    contactEmailStatusReady,
+    entitlementsStatus,
+    hasSessionToken,
+    keenUserId,
+    fetchSubscriptionFromBackend,
+    subscription,
+    trial,
+    user,
+  ]);
 
   // ============================================================================
   // Sign In
@@ -1293,8 +1350,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearSessionToken();
       clearStripeCheckoutReturn();
       signupSourceCheckedRef.current = false;
+      entitlementRetryRef.current = 0;
       setSignupSourceCheckComplete(false);
       setSignupSourceDialogOpen(false);
+      clearTrialWelcomeSession();
       setHasSessionToken(false);
       setUser(null);
       clearAuthIdentity();
