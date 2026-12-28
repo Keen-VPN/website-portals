@@ -918,6 +918,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (entitlementRetryRef.current >= 4) {
         // Eligibility is still unknown, so keep both dialogs closed.
         // Release the pending flag so a later successful refresh can continue.
+        setSignupSourceDialogOpen(false);
         setSignupSourceCheckComplete(true);
         return;
       }
