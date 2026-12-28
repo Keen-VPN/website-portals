@@ -27,6 +27,11 @@ import {
   getContactEmailStatus,
   isContactEmailRequired,
 } from '@/auth';
+import {
+  clearTrialWelcomeSession,
+  decideSignupSourcePrompt,
+  markTrialWelcomeSession,
+} from '@/lib/free-trial-welcome';
 import { SignupSourceDialog } from '@/components/SignupSourceDialog';
 import { ContactEmailRequiredDialog } from '@/components/ContactEmailRequiredDialog';
 import {
@@ -129,7 +134,7 @@ interface AuthContextType {
   trial: TrialData | null;
   entitlements: UserEntitlements | null;
   entitlementsStatus: EntitlementsStatus;
-  /** True while contact-email or signup-source setup dialogs are open or still being checked. */
+  /** True while contact-email setup is open, or while the signup-source check is still deciding whether to prompt. */
   accountSetupPending: boolean;
   loading: boolean;
   isAuthenticating: boolean;
@@ -848,6 +853,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       signupSourceCheckedRef.current = false;
       setSignupSourceCheckComplete(false);
       setSignupSourceDialogOpen(false);
+      clearTrialWelcomeSession();
       return;
     }
 
@@ -900,6 +906,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!contactEmailStatusReady || contactEmailDialogOpen) {
       return;
     }
+    if (!user || !keenUserId) {
+      return;
+    }
+    if (entitlementsStatus === "idle" || entitlementsStatus === "loading") {
+      return;
+    }
 
     const token = getSessionToken();
     if (!token) {
@@ -940,7 +952,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           scheduleRetry();
           return;
         }
-        if (response.shouldPrompt) {
+        const decision = decideSignupSourcePrompt({
+          shouldPrompt: response.shouldPrompt,
+          keenUserId,
+          entitlementsStatus,
+          user,
+          subscription,
+          trial,
+        });
+        if (decision === "wait") {
+          signupSourceCheckedRef.current = false;
+          return;
+        }
+        if (decision === "defer") {
+          markTrialWelcomeSession(keenUserId);
+        }
+        if (decision === "prompt") {
           setSignupSourceDialogOpen(true);
         }
         setSignupSourceCheckComplete(true);
@@ -960,7 +987,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         window.clearTimeout(retryTimer);
       }
     };
-  }, [hasSessionToken, contactEmailStatusReady, contactEmailDialogOpen]);
+  }, [
+    contactEmailDialogOpen,
+    contactEmailStatusReady,
+    entitlementsStatus,
+    hasSessionToken,
+    keenUserId,
+    subscription,
+    trial,
+    user,
+  ]);
 
   // ============================================================================
   // Sign In
@@ -1295,6 +1331,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       signupSourceCheckedRef.current = false;
       setSignupSourceCheckComplete(false);
       setSignupSourceDialogOpen(false);
+      clearTrialWelcomeSession();
       setHasSessionToken(false);
       setUser(null);
       clearAuthIdentity();
