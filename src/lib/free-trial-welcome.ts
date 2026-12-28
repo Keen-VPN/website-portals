@@ -63,10 +63,7 @@ export function decideSignupSourcePrompt(input: {
 }): SignupSourcePromptDecision {
   if (!input.shouldPrompt) return "skip";
   if (!input.keenUserId) return "wait";
-  if (
-    input.entitlementsStatus === "idle" ||
-    input.entitlementsStatus === "loading"
-  ) {
+  if (input.entitlementsStatus !== "ready") {
     return "wait";
   }
 

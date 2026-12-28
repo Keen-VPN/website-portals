@@ -197,6 +197,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const prevPaidActiveRef = useRef(false);
   const subscriptionLifecycleSeededRef = useRef(false);
   const signupSourceCheckedRef = useRef(false);
+  const entitlementRetryRef = useRef(0);
   const [signupSourceDialogOpen, setSignupSourceDialogOpen] = useState(false);
   const [signupSourceCheckComplete, setSignupSourceCheckComplete] = useState(false);
   const [contactEmailDialogOpen, setContactEmailDialogOpen] = useState(false);
@@ -851,6 +852,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setContactEmailStatusReady(false);
       setContactEmailDialogOpen(false);
       signupSourceCheckedRef.current = false;
+      entitlementRetryRef.current = 0;
       setSignupSourceCheckComplete(false);
       setSignupSourceDialogOpen(false);
       clearTrialWelcomeSession();
@@ -912,6 +914,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (entitlementsStatus === "idle" || entitlementsStatus === "loading") {
       return;
     }
+    if (entitlementsStatus === "error") {
+      if (entitlementRetryRef.current >= 4) {
+        return;
+      }
+      const token = getSessionToken();
+      if (!token) {
+        return;
+      }
+      const delay = Math.min(1000 * 2 ** entitlementRetryRef.current, 4000);
+      entitlementRetryRef.current += 1;
+      const retryTimer = window.setTimeout(() => {
+        void fetchSubscriptionFromBackend(token);
+      }, delay);
+      return () => {
+        window.clearTimeout(retryTimer);
+      };
+    }
+    entitlementRetryRef.current = 0;
 
     const token = getSessionToken();
     if (!token) {
@@ -993,6 +1013,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     entitlementsStatus,
     hasSessionToken,
     keenUserId,
+    fetchSubscriptionFromBackend,
     subscription,
     trial,
     user,
@@ -1329,6 +1350,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearSessionToken();
       clearStripeCheckoutReturn();
       signupSourceCheckedRef.current = false;
+      entitlementRetryRef.current = 0;
       setSignupSourceCheckComplete(false);
       setSignupSourceDialogOpen(false);
       clearTrialWelcomeSession();

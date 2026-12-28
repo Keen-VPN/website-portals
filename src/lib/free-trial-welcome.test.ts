@@ -45,6 +45,17 @@ describe("decideSignupSourcePrompt", () => {
         trial: unusedTrial,
       }),
     ).toBe("wait");
+
+    expect(
+      decideSignupSourcePrompt({
+        shouldPrompt: true,
+        keenUserId: "keen_1",
+        entitlementsStatus: "error",
+        user: { uid: "user_1" },
+        subscription: null,
+        trial: unusedTrial,
+      }),
+    ).toBe("wait");
   });
 
   it("defers the signup-source question while the trial welcome can still show", () => {
@@ -101,6 +112,21 @@ describe("decideSignupSourcePrompt", () => {
         user: { uid: "user_1" },
         subscription: { status: "active" },
         trial: unusedTrial,
+      }),
+    ).toBe("prompt");
+
+    expect(
+      decideSignupSourcePrompt({
+        shouldPrompt: true,
+        keenUserId: "keen_1",
+        entitlementsStatus: "ready",
+        user: { uid: "user_1" },
+        subscription: null,
+        trial: {
+          active: false,
+          endsAt: "2026-01-01T00:00:00.000Z",
+          daysRemaining: 0,
+        },
       }),
     ).toBe("prompt");
   });
